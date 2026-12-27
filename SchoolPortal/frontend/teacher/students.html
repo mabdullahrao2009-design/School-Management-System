@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Info - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- Desktop: left sidebar with every navigation item -->
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="shell-main">
+      <!-- Mobile: top navbar with hamburger menu -->
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Student Info</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="students-heading">
+          <h2 id="students-heading">Student Info</h2>
+          <p class="section-note">
+            Students in your assigned classes, with father name and
+            contact number.
+          </p>
+
+          <div class="toolbar">
+            <!-- Filled by renderClassSelector: a dropdown only when
+                 the teacher has more than one assigned class,
+                 otherwise the class label as plain text. -->
+            <div id="class-selector-slot">
+              <div class="field class-field">
+                <span class="field-label">Class</span>
+                <p class="class-static">Loading your classes...</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="student-search">Search students</label>
+              <input type="search" id="student-search" autocomplete="off"
+                     aria-describedby="student-search-hint">
+              <p class="field-hint" id="student-search-hint">
+                Name, father name, roll or contact number.
+              </p>
+            </div>
+            <button type="button" class="toolbar-action" id="check-students" disabled>
+              Check
+            </button>
+          </div>
+          <div id="controls-message"></div>
+
+          <p class="table-count" id="students-count" aria-live="polite"></p>
+          <div class="teacher-table-wrap table-wrap" id="students-table-wrap" aria-busy="true">
+            <table>
+              <caption id="students-caption">Students</caption>
+              <thead>
+                <tr>
+                  <th scope="col">S.No</th>
+                  <th scope="col">Roll</th>
+                  <th scope="col">Student Name</th>
+                  <th scope="col">Father Name</th>
+                  <th scope="col">Contact Number</th>
+                </tr>
+              </thead>
+              <tbody id="students-body">
+                <tr><td colspan="5"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    const searchInput = document.getElementById("student-search");
+    const checkButton = document.getElementById("check-students");
+    const tbody = document.getElementById("students-body");
+    const tableWrap = document.getElementById("students-table-wrap");
+    const countLine = document.getElementById("students-count");
+    const caption = document.getElementById("students-caption");
+
+    let classSelector = null;
+    let assignedClasses = [];
+    // The class whose students are on screen. Search only reloads
+    // once a class has been checked, so typing before pressing
+    // Check never loads a class the teacher did not ask for.
+    let loadedClassId = null;
+    let loadSequence = 0; // ignore stale replies to fast typing
+
+    function studentRow(item, index) {
+      const row = document.createElement("tr");
+      row.appendChild(el("td", item.serialNo ?? index + 1));
+      row.appendChild(el("td", item.rollNumber ?? "-"));
+      const nameCell = document.createElement("td");
+      nameCell.appendChild(el("span", item.name || "-"));
+      if (item.registrationNumber) {
+        nameCell.appendChild(el("span",
+          `Registration: ${item.registrationNumber}`, "cell-sub"));
+      }
+      row.appendChild(nameCell);
+      row.appendChild(el("td", item.fatherName || "-"));
+      row.appendChild(el("td", item.contactNumber || "-"));
+      return row;
+    }
+
+    async function loadStudents(classId) {
+      if (!classId) return;
+      const sequence = ++loadSequence;
+      const search = searchInput.value.trim();
+      tableWrap.setAttribute("aria-busy", "true");
+      tableStateRow(tbody, 5, "loading", "Loading students...");
+      try {
+        const data = await api(
+          `/api/teacher/classes/${encodeURIComponent(classId)}/students` +
+          buildQuery({ search }));
+        if (sequence !== loadSequence) return; // a newer load won
+        loadedClassId = classId;
+        const label = data.class ? classLabel(data.class) : "-";
+        const items = Array.isArray(data.items) ? data.items : [];
+        const total = data.total ?? items.length;
+        caption.textContent = `Students in ${label}`;
+        countLine.textContent = search
+          ? `${total} ${total === 1 ? "student" : "students"} in ${label} matching "${search}"`
+          : `${total} ${total === 1 ? "student" : "students"} in ${label}`;
+        if (!items.length) {
+          tableStateRow(tbody, 5, "empty", search
+            ? `No students in ${label} match "${search}". Try a different search.`
+            : `No students are enrolled in ${label} yet.`);
+        } else {
+          tbody.textContent = "";
+          items.forEach((item, index) => tbody.appendChild(studentRow(item, index)));
+        }
+      } catch (error) {
+        if (sequence !== loadSequence) return;
+        countLine.textContent = "";
+        tableStateRow(tbody, 5, "error",
+          `Could not load students: ${error.message}`,
+          () => loadStudents(classId));
+      } finally {
+        if (sequence === loadSequence) {
+          tableWrap.setAttribute("aria-busy", "false");
+        }
+      }
+    }
+
+    // With more than one assigned class, changing the dropdown does
+    // not load anything by itself: the teacher presses Check. The
+    // old list is cleared so it is never mistaken for the new class.
+    function onClassChange(classId) {
+      loadedClassId = null;
+      const cls = assignedClasses.find((item) => Number(item.id) === classId);
+      const label = cls ? classLabel(cls) : "the selected class";
+      caption.textContent = "Students";
+      countLine.textContent = "";
+      tableStateRow(tbody, 5, "empty",
+        `Press Check to see the students in ${label}.`);
+      checkButton.focus();
+    }
+
+    async function initStudents() {
+      const data = await api("/api/teacher/classes");
+      assignedClasses = Array.isArray(data.classes) ? data.classes : [];
+      const messageArea = document.getElementById("controls-message");
+
+      if (!assignedClasses.length) {
+        renderClassSelector(
+          document.getElementById("class-selector-slot"), [],
+          { emptyText: "No class assigned." });
+        messageArea.appendChild(banner(
+          "You are not assigned to any class yet, so there are no " +
+          "students to show. Ask the Admin to assign you a class.",
+          "warning"));
+        searchInput.disabled = true;
+        countLine.textContent = "";
+        tableStateRow(tbody, 5, "empty", "No students to show.");
+        tableWrap.setAttribute("aria-busy", "false");
+        return;
+      }
+
+      const queryClassId = Number(
+        new URLSearchParams(window.location.search).get("classId"));
+      classSelector = renderClassSelector(
+        document.getElementById("class-selector-slot"),
+        assignedClasses,
+        {
+          id: "students-class",
+          label: "Class",
+          selectedId: assignedClasses.some((cls) => Number(cls.id) === queryClassId)
+            ? queryClassId
+            : undefined,
+          onChange: onClassChange,
+        });
+      checkButton.disabled = false;
+
+      if (!classSelector.isDropdown) {
+        // Exactly one assigned class: no dropdown, load it directly.
+        await loadStudents(classSelector.getValue());
+      } else {
+        const cls = assignedClasses.find(
+          (item) => Number(item.id) === classSelector.getValue());
+        tableStateRow(tbody, 5, "empty",
+          `Select a class and press Check to see its students` +
+          (cls ? ` (starting with ${classLabel(cls)}).` : "."));
+        tableWrap.setAttribute("aria-busy", "false");
+      }
+    }
+
+    checkButton.addEventListener("click", () => {
+      if (classSelector) loadStudents(classSelector.getValue());
+    });
+    searchInput.addEventListener("input", debounce(() => {
+      if (loadedClassId && classSelector &&
+          classSelector.getValue() === loadedClassId) {
+        loadStudents(loadedClassId);
+      }
+    }, 300));
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Student Info", "student-info");
+        if (!user) return; // redirect to login / correct portal
+        await initStudents();
+      } catch (error) {
+        tableWrap.setAttribute("aria-busy", "false");
+        tableStateRow(tbody, 5, "error",
+          `Could not load your classes: ${error.message}`,
+          () => window.location.reload());
+        showError(error.message);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

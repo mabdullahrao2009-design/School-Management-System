@@ -1,0 +1,15 @@
+{
+  "server": {
+    "port": 8080,
+    "frontendPath": "frontend",
+    "uploadsPath": "uploads",
+    "openBrowserOnStart": true
+  },
+  "database": {
+    "connectionString": "Driver={ODBC Driver 18 for SQL Server};Server=localhost\\SQLEXPRESS;Database=SchoolPortalDB;Trusted_Connection=yes;Encrypt=yes;TrustServerCertificate=yes;"
+  },
+  "security": {
+    "secureCookie": false,
+    "sessionHours": 8
+  }
+}

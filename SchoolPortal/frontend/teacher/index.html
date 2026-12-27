@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teacher Home - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- Desktop: left sidebar with every navigation item -->
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="shell-main">
+      <!-- Mobile: top navbar with hamburger menu -->
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Teacher Home</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="greeting-banner" aria-labelledby="welcome-heading">
+          <h2 id="welcome-heading">Hi</h2>
+          <p class="muted" id="assigned-line">Loading your classes...</p>
+          <div id="classes-area" aria-busy="true">
+            <p class="state" role="status">Loading your assigned classes...</p>
+          </div>
+        </section>
+
+        <div class="stat-grid" id="teacher-stats" aria-label="Your numbers"></div>
+
+        <section class="card" aria-labelledby="today-heading">
+          <h2 id="today-heading">Today's Attendance</h2>
+          <p class="muted" id="today-date"></p>
+          <div id="today-area" aria-busy="true">
+            <p class="state" role="status">Loading today's attendance...</p>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="quizzes-heading">
+          <h2 id="quizzes-heading">Upcoming Quizzes</h2>
+          <p class="muted">Quizzes in the next 7 days for your assigned classes.</p>
+          <div id="quizzes-area" aria-busy="true">
+            <p class="state" role="status">Loading upcoming quizzes...</p>
+          </div>
+        </section>
+
+        <section class="teacher-section" aria-labelledby="tools-heading">
+          <h2 id="tools-heading">Teacher Tools</h2>
+          <div class="card-grid">
+            <section class="card tool-card" aria-labelledby="results-heading">
+              <h3 id="results-heading">Results</h3>
+              <p>Add results per student and subject, then publish them.</p>
+              <p><a class="button-link button-link--secondary" href="/teacher/results.html">Open Results</a></p>
+            </section>
+            <section class="card tool-card" aria-labelledby="quizzes-card-heading">
+              <h3 id="quizzes-card-heading">Quizzes</h3>
+              <p>Schedule, edit and delete quizzes for assigned classes.</p>
+              <p><a class="button-link button-link--secondary" href="/teacher/quizzes.html">Open Quizzes</a></p>
+            </section>
+            <section class="card tool-card" aria-labelledby="timetable-heading">
+              <h3 id="timetable-heading">Timetable</h3>
+              <p>Weekly grid editor with clash warnings, draft and publish.</p>
+              <p><a class="button-link button-link--secondary" href="/teacher/timetable.html">Open Timetable</a></p>
+            </section>
+            <section class="card tool-card" aria-labelledby="homework-heading">
+              <h3 id="homework-heading">Homework Diary</h3>
+              <p>Add, edit and delete homework with due dates.</p>
+              <p><a class="button-link button-link--secondary" href="/teacher/homework.html">Open Homework Diary</a></p>
+            </section>
+            <section class="card tool-card" aria-labelledby="announcements-heading">
+              <h3 id="announcements-heading">Announcements</h3>
+              <p>Notices for assigned classes; they expire after 24 hours.</p>
+              <p><a class="button-link button-link--secondary" href="/teacher/announcements.html">Open Announcements</a></p>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    // Assigned classes as chips: label, subjects, and a Class
+    // Teacher badge where it applies. One class or many, this page
+    // never shows a class dropdown - it just lists what is assigned.
+    function renderClasses(data, user) {
+      const classes = Array.isArray(data.classes) ? data.classes : [];
+      const count = data.assignedClassCount ?? classes.length;
+      const teacherName = (data.teacher && data.teacher.name) || user.displayName;
+      document.getElementById("welcome-heading").textContent = `Hi, ${teacherName}`;
+      document.getElementById("assigned-line").textContent = count === 0
+        ? "You are not assigned to any class yet. Ask the Admin to assign you a class."
+        : `You are assigned to ${count} ${count === 1 ? "class" : "classes"}.`;
+
+      const area = document.getElementById("classes-area");
+      area.textContent = "";
+      if (!classes.length) {
+        area.appendChild(el("p", "No assigned classes to show.", "empty-state"));
+        return;
+      }
+      const list = el("ul", null, "class-chips");
+      classes.forEach((cls) => {
+        const chip = el("li", null, "class-chip");
+        const head = el("div", null, "class-chip-head");
+        head.appendChild(el("span", classLabel(cls), "class-chip-label"));
+        if (cls.isClassTeacher) head.appendChild(badge("Class Teacher", "info"));
+        chip.appendChild(head);
+
+        const subjects = subjectNames(cls.subjects);
+        chip.appendChild(el("p",
+          subjects.length ? subjects.join(", ") : "No subjects listed",
+          "class-chip-subjects"));
+
+        const meta = [];
+        if (cls.academicYear) meta.push(String(cls.academicYear));
+        if (cls.studentCount !== undefined && cls.studentCount !== null) {
+          meta.push(`${cls.studentCount} ${cls.studentCount === 1 ? "student" : "students"}`);
+        }
+        if (meta.length) chip.appendChild(el("p", meta.join(" · "), "class-chip-meta"));
+        list.appendChild(chip);
+      });
+      area.appendChild(list);
+    }
+
+    // Today's attendance, one row per class this teacher is class
+    // teacher of: done counts, a Mark Attendance button when
+    // pending, and a clear message on weekends and holidays.
+    function renderToday(data) {
+      const today = data.today || {};
+      const rows = Array.isArray(today.attendance) ? today.attendance : [];
+      document.getElementById("today-date").textContent = today.date
+        ? formatDateLong(today.date)
+        : "";
+
+      const area = document.getElementById("today-area");
+      area.textContent = "";
+      if (!rows.length) {
+        area.appendChild(el("p",
+          "You are not the class teacher of any class, so there is no " +
+          "class attendance for you to mark today.",
+          "empty-state"));
+        return;
+      }
+
+      const list = el("ul", null, "today-list");
+      rows.forEach((row) => {
+        const item = el("li", null, "today-item");
+        const main = el("div", null, "today-main");
+        const title = el("p", null, "today-title");
+        title.appendChild(el("span", row.classLabel || classLabel(row)));
+        main.appendChild(title);
+
+        if (row.status === "done") {
+          title.appendChild(badge("Done", "active"));
+          const counts = el("p", null, "today-counts");
+          const present = el("span", `P Present: ${row.presentCount ?? 0}`, "count-present");
+          const absent = el("span", `A Absent: ${row.absentCount ?? 0}`, "count-absent");
+          counts.append(present, document.createTextNode(" · "), absent);
+          if (row.totalStudents !== undefined && row.totalStudents !== null) {
+            counts.appendChild(document.createTextNode(` · Total: ${row.totalStudents}`));
+          }
+          main.appendChild(counts);
+          item.appendChild(main);
+          const link = el("a", "View / Update", "button-link button-link--secondary");
+          link.href = `/teacher/attendance.html?classId=${encodeURIComponent(row.classId)}`;
+          link.setAttribute("aria-label",
+            `View or update today's attendance for ${row.classLabel || "this class"}`);
+          item.appendChild(link);
+        } else if (row.status === "pending") {
+          title.appendChild(badge("Pending", "warning"));
+          main.appendChild(el("p", "Attendance not marked yet for today.", "today-detail"));
+          item.appendChild(main);
+          const link = el("a", "Mark Attendance", "button-link");
+          link.href = `/teacher/attendance.html?classId=${encodeURIComponent(row.classId)}`;
+          link.setAttribute("aria-label",
+            `Mark today's attendance for ${row.classLabel || "this class"}`);
+          item.appendChild(link);
+        } else if (row.status === "weekend") {
+          title.appendChild(badge("Weekend", "inactive"));
+          main.appendChild(el("p",
+            "Weekend - no attendance to mark today.", "today-detail"));
+          item.appendChild(main);
+        } else if (row.status === "holiday") {
+          title.appendChild(badge("Holiday", "info"));
+          main.appendChild(el("p",
+            row.holidayTitle
+              ? `Holiday today: ${row.holidayTitle} - no attendance to mark.`
+              : "Holiday today - no attendance to mark.",
+            "today-detail"));
+          item.appendChild(main);
+        } else {
+          main.appendChild(el("p", "Attendance status is not available.", "today-detail"));
+          item.appendChild(main);
+        }
+        list.appendChild(item);
+      });
+      area.appendChild(list);
+    }
+
+    function renderQuizzes(data) {
+      const quizzes = Array.isArray(data.upcomingQuizzes) ? data.upcomingQuizzes : [];
+      const area = document.getElementById("quizzes-area");
+      area.textContent = "";
+      if (!quizzes.length) {
+        area.appendChild(el("p",
+          "No upcoming quizzes in the next 7 days.", "empty-state"));
+        return;
+      }
+      const first = quizzes[0];
+      const dayName = new Date(`${first.quizDate}T00:00:00`)
+        .toLocaleDateString("en-GB", { weekday: "long" });
+      area.appendChild(el("p",
+        `You have to take a quiz on ${dayName}` +
+        `${first.classLabel ? ` in Class ${first.classLabel}` : ""}` +
+        `${first.subjectName ? ` (${first.subjectName})` : ""}.`,
+        "section-note"));
+      const list = el("ul", null, "quiz-list");
+      quizzes.forEach((quiz) => {
+        const item = el("li", null, "quiz-item");
+        const main = el("div", null, "quiz-main");
+        const title = el("p", null, "quiz-title");
+        title.appendChild(el("span", quiz.subjectName || "Quiz"));
+        if (quiz.classLabel) title.appendChild(badge(quiz.classLabel, "info"));
+        main.appendChild(title);
+
+        const detail = [formatDateLong(quiz.quizDate)];
+        if (quiz.topic) detail.push(quiz.topic);
+        if (quiz.totalMarks !== undefined && quiz.totalMarks !== null) {
+          detail.push(`${quiz.totalMarks} marks`);
+        }
+        main.appendChild(el("p", detail.join(" · "), "quiz-detail"));
+        item.appendChild(main);
+        list.appendChild(item);
+      });
+      area.appendChild(list);
+    }
+
+    function renderStats(data) {
+      const classes = Array.isArray(data.classes) ? data.classes : [];
+      const quizzes = Array.isArray(data.upcomingQuizzes) ? data.upcomingQuizzes : [];
+      const todayRows = (data.today && data.today.attendance) || [];
+      const pending = todayRows.filter((row) => row.status === "pending").length;
+      const students = classes.reduce(
+        (sum, cls) => sum + (Number(cls.studentCount) || 0), 0);
+      const area = document.getElementById("teacher-stats");
+      area.textContent = "";
+      const statCard = (label, value) => {
+        const card = el("section", null, "card stat-card");
+        card.appendChild(el("p", label, "stat-label"));
+        card.appendChild(el("p", String(value), "stat-value"));
+        return card;
+      };
+      area.appendChild(statCard("Assigned Classes",
+        data.assignedClassCount ?? classes.length));
+      area.appendChild(statCard("Students", students));
+      area.appendChild(statCard("Quizzes (7 days)", quizzes.length));
+      area.appendChild(statCard("Attendance Pending", pending));
+    }
+
+    async function loadHome(user) {
+      const areas = ["classes-area", "today-area", "quizzes-area"]
+        .map((id) => document.getElementById(id));
+      areas.forEach((area) => area.setAttribute("aria-busy", "true"));
+      try {
+        const data = await api("/api/teacher/home");
+        renderClasses(data, user);
+        renderToday(data);
+        renderQuizzes(data);
+        renderStats(data);
+      } catch (error) {
+        document.getElementById("assigned-line").textContent =
+          "Your classes could not be loaded.";
+        const classesArea = document.getElementById("classes-area");
+        classesArea.textContent = "";
+        classesArea.appendChild(errorBox(
+          `Could not load your teacher home: ${error.message}`,
+          () => loadHome(user)));
+        ["today-area", "quizzes-area"].forEach((id) => {
+          const area = document.getElementById(id);
+          area.textContent = "";
+          area.appendChild(el("p", "Not loaded yet.", "empty-state"));
+        });
+      } finally {
+        areas.forEach((area) => area.setAttribute("aria-busy", "false"));
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Teacher Home", "home");
+        if (!user) return; // redirect to login / correct portal
+        await loadHome(user);
+        if (window.location.hash) {
+          const target = document.getElementById(window.location.hash.slice(1));
+          if (target) target.scrollIntoView();
+        }
+      } catch (error) {
+        showTeacherPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

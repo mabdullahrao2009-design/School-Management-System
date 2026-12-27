@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Announcements - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Announcements</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="post-heading">
+          <h2 id="post-heading">Post School-Wide Announcement</h2>
+          <p class="section-note">
+            Every student sees a school-wide announcement. It expires
+            automatically after 24 hours.
+          </p>
+          <form id="announcement-form" novalidate>
+            <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+            <div class="field">
+              <label for="announcement-message">Message <span class="required-mark" aria-hidden="true">*</span></label>
+              <textarea id="announcement-message" name="message" maxlength="1000"
+                        aria-describedby="announcement-count announcement-form-message-error"
+                        placeholder="For example: School will remain closed tomorrow due to rain."></textarea>
+              <p class="char-count" id="announcement-count">0 / 1000 characters</p>
+              <p class="field-error" id="announcement-form-message-error" data-error-for="message"></p>
+            </div>
+            <div class="form-actions">
+              <button type="submit" id="announcement-submit">Post Announcement</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="admin-section" aria-labelledby="active-heading">
+          <div class="section-head">
+            <h2 id="active-heading">Active Announcements</h2>
+            <button type="button" class="button-secondary" id="reload-announcements">Reload</button>
+          </div>
+          <p class="section-note">
+            School-wide announcements and class announcements posted by
+            teachers. Each one disappears 24 hours after it was posted.
+          </p>
+          <div class="toolbar">
+            <div class="field">
+              <label for="announcement-search">Search announcements</label>
+              <input type="search" id="announcement-search"
+                     placeholder="Search message text">
+            </div>
+          </div>
+          <div id="announcements-area" aria-busy="true">
+            <p class="state" role="status">Loading announcements...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const area = document.getElementById("announcements-area");
+    const form = document.getElementById("announcement-form");
+    const messageInput = document.getElementById("announcement-message");
+    const countLine = document.getElementById("announcement-count");
+    const MAX_LENGTH = 1000;
+
+    function syncCount() {
+      countLine.textContent = `${messageInput.value.length} / ${MAX_LENGTH} characters`;
+    }
+    messageInput.addEventListener("input", syncCount);
+    syncCount();
+
+    function renderAnnouncements(items) {
+      area.textContent = "";
+      if (!items.length) {
+        area.appendChild(el("p",
+          "No active announcements. Post a school-wide announcement above.",
+          "empty-state"));
+        return;
+      }
+      const list = el("ul", null, "announcement-list");
+      items.forEach((item) => {
+        const card = el("li", null, "announcement-item");
+        card.appendChild(el("p", item.message || "-", "preserve-lines"));
+        const meta = el("div", null, "announcement-meta");
+        meta.appendChild(scopeBadge(item));
+        if (item.authorName) meta.appendChild(el("span", `By ${item.authorName}`));
+        if (item.createdAtUtc) {
+          meta.appendChild(el("span", `Posted ${formatDateTime(item.createdAtUtc)}`));
+        }
+        const left = formatTimeLeft(item.timeLeftMinutes);
+        meta.appendChild(badge(left, left === "Expired" ? "danger" : "warning"));
+        card.appendChild(meta);
+        if (item.canDelete !== false) {
+          const actions = el("div", null, "row-actions");
+          actions.appendChild(actionButton("Delete",
+            "Delete this announcement",
+            () => deleteAnnouncement(item), "button-danger"));
+          card.appendChild(actions);
+        }
+        list.appendChild(card);
+      });
+      area.appendChild(list);
+    }
+
+    async function loadAnnouncements() {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading announcements...", "state"));
+      try {
+        const search = document.getElementById("announcement-search").value.trim();
+        const data = await api("/api/admin/announcements" + buildQuery({ search }));
+        renderAnnouncements(Array.isArray(data.items) ? data.items : []);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load announcements: ${error.message}`, loadAnnouncements));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    async function deleteAnnouncement(item) {
+      const confirmed = await confirmDialog({
+        title: "Delete this announcement?",
+        message: "Students will no longer see this announcement. " +
+          "This cannot be undone.",
+        confirmLabel: "Delete Announcement",
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        const data = await api(
+          `/api/admin/announcements/${encodeURIComponent(item.id)}`,
+          { method: "DELETE" });
+        showSuccess(data.message || "Announcement deleted.");
+        await loadAnnouncements();
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = messageInput.value.trim();
+      if (!message) {
+        showFormErrors(form, { message: "Write the announcement message." });
+        return;
+      }
+      if (message.length > MAX_LENGTH) {
+        showFormErrors(form, {
+          message: `Message must be ${MAX_LENGTH} characters or less.`,
+        });
+        return;
+      }
+      clearFormErrors(form);
+      const submit = document.getElementById("announcement-submit");
+      setButtonBusy(submit, true, "Posting...");
+      try {
+        const data = await api("/api/admin/announcements", {
+          method: "POST",
+          body: { message },
+        });
+        form.reset();
+        syncCount();
+        showSuccess(data.message ||
+          "Announcement posted. It will expire after 24 hours.");
+        await loadAnnouncements();
+      } catch (error) {
+        showFormServerError(form, error.message);
+      } finally {
+        setButtonBusy(submit, false);
+      }
+    });
+
+    document.getElementById("reload-announcements")
+      .addEventListener("click", loadAnnouncements);
+    let announcementSearchTimer = null;
+    document.getElementById("announcement-search")
+      .addEventListener("input", () => {
+        clearTimeout(announcementSearchTimer);
+        announcementSearchTimer = setTimeout(loadAnnouncements, 300);
+      });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Announcements", "announcements");
+        if (!user) return;
+        await loadAnnouncements();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

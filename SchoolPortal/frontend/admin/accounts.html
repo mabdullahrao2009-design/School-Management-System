@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portal Accounts - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Portal Accounts</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="accounts-section" aria-labelledby="accounts-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="accounts-heading">Portal Accounts</h2>
+            <button type="button" class="add-button" id="add-account">Create Account</button>
+          </div>
+          <div class="toolbar">
+            <div class="field">
+              <label for="account-search">Search accounts</label>
+              <input type="search" id="account-search" autocomplete="off"
+                     aria-describedby="account-search-hint">
+              <p class="field-hint" id="account-search-hint">Login ID or person name.</p>
+            </div>
+            <div class="field">
+              <label for="account-role-filter">Role</label>
+              <select id="account-role-filter">
+                <option value="">All roles</option>
+                <option value="Admin">Admin</option>
+                <option value="Teacher">Teacher</option>
+                <option value="Student">Student</option>
+              </select>
+            </div>
+          </div>
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Portal account records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Login ID</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Person</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Password</th>
+                  <th scope="col">Created</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="accounts-body">
+                <tr><td colspan="7"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="accounts-pagination" aria-label="Portal accounts pages"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="account-dialog" aria-labelledby="account-dialog-title">
+    <div class="dialog-body">
+      <h2 id="account-dialog-title">Create Portal Account</h2>
+      <form id="account-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="account-personType">Person type <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="account-personType" name="personType" required>
+              <option value="Student">Student</option>
+              <option value="Teacher">Teacher</option>
+            </select>
+            <p class="field-error" data-error-for="personType"></p>
+          </div>
+          <div class="field">
+            <label for="account-personId">Person <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="account-personId" name="personId" required
+                    aria-describedby="account-person-hint account-form-personId-error">
+              <option value="">Select a person</option>
+            </select>
+            <p class="field-hint" id="account-person-hint">Only people without a portal account are listed.</p>
+            <p class="field-error" id="account-form-personId-error" data-error-for="personId"></p>
+          </div>
+          <div class="field">
+            <label for="account-loginId">Login ID <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="account-loginId" name="loginId" required
+                   autocomplete="off" aria-describedby="account-login-hint account-form-loginId-error">
+            <p class="field-hint" id="account-login-hint">Suggested from the registration number or email; you can change it.</p>
+            <p class="field-error" id="account-form-loginId-error" data-error-for="loginId"></p>
+          </div>
+          <div class="field">
+            <label for="account-temporaryPassword">Password (permanent)</label>
+            <input type="text" id="account-temporaryPassword" name="temporaryPassword"
+                   autocomplete="off" aria-describedby="account-password-hint account-form-temporaryPassword-error">
+            <p class="field-hint" id="account-password-hint">Leave blank to generate one. This password stays permanent; only Admin can change it.</p>
+            <p class="field-error" id="account-form-temporaryPassword-error" data-error-for="temporaryPassword"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="reset-dialog" aria-labelledby="reset-dialog-title">
+    <div class="dialog-body">
+      <h2 id="reset-dialog-title">Change Password</h2>
+      <p id="reset-context"></p>
+      <p class="one-time-warning">The current password will stop working immediately.
+        The new password is permanent.</p>
+      <form id="reset-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="field">
+          <label for="reset-temporaryPassword">Password (permanent)</label>
+          <input type="text" id="reset-temporaryPassword" name="temporaryPassword"
+                 autocomplete="off" aria-describedby="reset-password-hint reset-form-temporaryPassword-error">
+          <p class="field-hint" id="reset-password-hint">Leave blank to generate one.</p>
+          <p class="field-error" id="reset-form-temporaryPassword-error" data-error-for="temporaryPassword"></p>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit" class="button-danger">Change Password</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="one-time-dialog" aria-labelledby="one-time-title">
+    <div class="dialog-body">
+      <h2 id="one-time-title">Temporary Password</h2>
+      <p class="one-time-warning">Copy this password now and give it to the person.
+        It will not be shown again.</p>
+      <div class="field">
+        <label for="one-time-loginId">Login ID</label>
+        <div class="copy-row">
+          <input type="text" id="one-time-loginId" readonly>
+          <button type="button" class="button-secondary" id="copy-loginId"
+                  aria-label="Copy Login ID">Copy</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="one-time-password">Password (permanent)</label>
+        <div class="copy-row">
+          <input type="text" id="one-time-password" readonly>
+          <button type="button" class="button-secondary" id="copy-password"
+                  aria-label="Copy password">Copy</button>
+        </div>
+      </div>
+      <p class="field-hint" id="copy-feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="one-time-done">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const accountDialog = document.getElementById("account-dialog");
+    const accountForm = document.getElementById("account-form");
+    const resetDialog = document.getElementById("reset-dialog");
+    const resetForm = document.getElementById("reset-form");
+    const oneTimeDialog = document.getElementById("one-time-dialog");
+    let accountsList = null;
+    let currentUser = null;
+    let eligiblePeople = [];
+    let loginIdEdited = false;
+    let resettingAccount = null;
+
+    function isOwnAccount(item) {
+      if (!currentUser) return false;
+      const ownId = currentUser.userId ?? currentUser.id;
+      if (ownId !== undefined && ownId !== null &&
+          Number(ownId) === Number(item.userId)) return true;
+      return Boolean(currentUser.loginId) && currentUser.loginId === item.loginId;
+    }
+
+    function accountRow(item) {
+      const row = document.createElement("tr");
+      if (!item.isActive) row.className = "row--inactive";
+      row.appendChild(el("td", item.loginId));
+      const roleCell = document.createElement("td");
+      roleCell.appendChild(badge(item.role, "info"));
+      row.appendChild(roleCell);
+      row.appendChild(el("td", item.personName || "-"));
+      const statusCell = document.createElement("td");
+      statusCell.appendChild(statusBadge(item.isActive, "Active", "Disabled"));
+      row.appendChild(statusCell);
+      const passwordCell = document.createElement("td");
+      passwordCell.appendChild(badge("Permanent", "active"));
+      row.appendChild(passwordCell);
+      row.appendChild(el("td", formatDateTime(item.createdAtUtc)));
+
+      if (isOwnAccount(item)) {
+        const cell = document.createElement("td");
+        cell.appendChild(el("span", "Your account", "muted"));
+        cell.appendChild(el("span",
+          "Admin cannot change their own password.", "cell-sub"));
+        row.appendChild(cell);
+      } else {
+        row.appendChild(actionsCell([
+          actionButton("Change Password",
+            `Reset password for ${item.loginId} (${item.personName || item.role})`,
+            () => openResetForm(item), "button-secondary"),
+          actionButton(item.isActive ? "Disable" : "Enable",
+            `${item.isActive ? "Disable" : "Enable"} account ${item.loginId}`,
+            () => toggleAccount(item), "button-secondary"),
+        ]));
+      }
+      return row;
+    }
+
+    async function toggleAccount(item) {
+      const verb = item.isActive ? "Disable" : "Enable";
+      const confirmed = await confirmDialog({
+        title: `${verb} account ${item.loginId}?`,
+        message: item.isActive
+          ? `${item.personName || item.loginId} will not be able to log in ` +
+            "until the account is enabled again."
+          : `${item.personName || item.loginId} will be able to log in again.`,
+        confirmLabel: verb,
+        danger: item.isActive,
+      });
+      if (!confirmed) return;
+      try {
+        const data = await api(`/api/admin/accounts/${item.userId}/status`, {
+          method: "PUT",
+          body: { isActive: !item.isActive },
+        });
+        showSuccess(data.message ||
+          `Account ${item.loginId} ${item.isActive ? "disabled" : "enabled"}.`);
+        await accountsList.refresh();
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    // People without an account yet, for the create form.
+    async function loadEligiblePeople() {
+      const personType = accountForm.elements.personType.value;
+      const select = accountForm.elements.personId;
+      const hint = document.getElementById("account-person-hint");
+      const path = personType === "Teacher"
+        ? "/api/admin/teachers" : "/api/admin/students";
+      const items = await fetchAll(path, {});
+      eligiblePeople = items.filter((item) => !item.loginId);
+      fillSelect(select, eligiblePeople.map((item) => ({
+        value: item.id,
+        label: personType === "Teacher"
+          ? `${item.fullName}${item.email ? ` - ${item.email}` : ""}`
+          : `${item.fullName}` +
+            (item.className ? ` - ${item.className}` : " - Not enrolled") +
+            (item.rollNumber !== null && item.rollNumber !== undefined
+              ? ` (Roll ${item.rollNumber})` : ""),
+      })), {
+        placeholder: eligiblePeople.length
+          ? `Select a ${personType.toLowerCase()}`
+          : `No ${personType.toLowerCase()}s without an account`,
+        selectedValue: "",
+      });
+      hint.textContent = eligiblePeople.length
+        ? "Only people without a portal account are listed."
+        : `Every ${personType.toLowerCase()} already has a portal account.`;
+      suggestLoginId();
+    }
+
+    function suggestLoginId() {
+      if (loginIdEdited) return;
+      const personId = accountForm.elements.personId.value;
+      const person = eligiblePeople.find(
+        (item) => String(item.id) === String(personId));
+      let suggestion = "";
+      if (person) {
+        if (accountForm.elements.personType.value === "Teacher") {
+          suggestion = person.email ? person.email.split("@")[0] : "";
+        } else {
+          suggestion = person.registrationNumber || "";
+        }
+      }
+      accountForm.elements.loginId.value = suggestion;
+    }
+
+    async function openAccountForm() {
+      accountForm.reset();
+      clearFormErrors(accountForm);
+      loginIdEdited = false;
+      try {
+        await loadEligiblePeople();
+      } catch (error) {
+        showError(`Could not load people: ${error.message}`);
+      }
+      openDialog(accountDialog, "#account-personType");
+    }
+
+    async function submitAccount(form) {
+      if (!validateForm(form, [
+        { name: "personType", label: "Person type", required: true },
+        { name: "personId", label: "Person", required: true },
+        { name: "loginId", label: "Login ID", required: true },
+        { name: "temporaryPassword", label: "Password (permanent)", password: true },
+      ])) return;
+      const values = formValues(form, [
+        "personType", "personId", "loginId", "temporaryPassword",
+      ]);
+      const data = await api("/api/admin/accounts", {
+        method: "POST",
+        body: {
+          personType: values.personType,
+          personId: Number(values.personId),
+          loginId: values.loginId,
+          temporaryPassword: values.temporaryPassword,
+        },
+      });
+      closeDialog(accountDialog);
+      showSuccess(data.message || `Account ${values.loginId} created.`);
+      await accountsList.refresh();
+      if (data.temporaryPassword) {
+        const loginId = (data.account && data.account.loginId) || values.loginId;
+        showOneTimePassword(loginId, data.temporaryPassword);
+      }
+    }
+
+    function openResetForm(item) {
+      resettingAccount = item;
+      resetForm.reset();
+      clearFormErrors(resetForm);
+      document.getElementById("reset-context").textContent =
+        `Change the password for ${item.loginId}` +
+        (item.personName ? ` (${item.personName})` : "") + ".";
+      openDialog(resetDialog, "#reset-temporaryPassword");
+    }
+
+    async function submitReset(form) {
+      if (!validateForm(form, [
+        { name: "temporaryPassword", label: "Password (permanent)", password: true },
+      ])) return;
+      const values = formValues(form, ["temporaryPassword"]);
+      const data = await api(
+        `/api/admin/accounts/${resettingAccount.userId}/reset-password`, {
+          method: "POST",
+          body: { temporaryPassword: values.temporaryPassword },
+        });
+      const loginId = resettingAccount.loginId;
+      closeDialog(resetDialog);
+      showSuccess(data.message || `Password reset for ${loginId}.`);
+      await accountsList.refresh();
+      if (data.temporaryPassword) {
+        showOneTimePassword(loginId, data.temporaryPassword);
+      }
+    }
+
+    // One-time display: closing the dialog clears the password.
+    function showOneTimePassword(loginId, temporaryPassword) {
+      document.getElementById("one-time-loginId").value = loginId;
+      document.getElementById("one-time-password").value = temporaryPassword;
+      document.getElementById("copy-feedback").textContent = "";
+      openDialog(oneTimeDialog, "#copy-password");
+    }
+
+    function clearOneTimePassword() {
+      document.getElementById("one-time-loginId").value = "";
+      document.getElementById("one-time-password").value = "";
+      document.getElementById("copy-feedback").textContent = "";
+    }
+
+    async function copyField(inputId, label) {
+      const input = document.getElementById(inputId);
+      const feedback = document.getElementById("copy-feedback");
+      try {
+        await navigator.clipboard.writeText(input.value);
+        feedback.textContent = `${label} copied.`;
+      } catch {
+        input.focus();
+        input.select();
+        const copied = document.execCommand &&
+          document.execCommand("copy");
+        feedback.textContent = copied
+          ? `${label} copied.`
+          : `${label} selected - press Ctrl+C to copy.`;
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Portal Accounts", "accounts");
+        if (!user) return;
+        currentUser = user;
+
+        accountsList = createListController({
+          section: document.getElementById("accounts-section"),
+          tbody: document.getElementById("accounts-body"),
+          pagination: document.getElementById("accounts-pagination"),
+          colCount: 7,
+          emptyMessage: "No portal accounts found. Try a different search or role.",
+          fetchPage: (state) => api("/api/admin/accounts" + buildQuery({
+            search: state.search,
+            role: state.filters.role,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: accountRow,
+        });
+
+        wireSearch(document.getElementById("account-search"), accountsList);
+        document.getElementById("account-role-filter")
+          .addEventListener("change", (event) => {
+            accountsList.setFilter("role", event.target.value);
+          });
+        document.getElementById("add-account")
+          .addEventListener("click", openAccountForm);
+        accountForm.elements.personType.addEventListener("change", async () => {
+          try {
+            await loadEligiblePeople();
+          } catch (error) {
+            showError(`Could not load people: ${error.message}`);
+          }
+        });
+        accountForm.elements.personId
+          .addEventListener("change", suggestLoginId);
+        accountForm.elements.loginId.addEventListener("input", () => {
+          loginIdEdited = true;
+        });
+        setupFormDialog({
+          dialog: accountDialog, form: accountForm, onSubmit: submitAccount,
+        });
+        setupFormDialog({
+          dialog: resetDialog, form: resetForm, onSubmit: submitReset,
+        });
+        document.getElementById("copy-loginId")
+          .addEventListener("click", () => copyField("one-time-loginId", "Login ID"));
+        document.getElementById("copy-password")
+          .addEventListener("click", () =>
+            copyField("one-time-password", "Password (permanent)"));
+        document.getElementById("one-time-done")
+          .addEventListener("click", () => closeDialog(oneTimeDialog));
+        oneTimeDialog.addEventListener("close", clearOneTimePassword);
+
+        await accountsList.load();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

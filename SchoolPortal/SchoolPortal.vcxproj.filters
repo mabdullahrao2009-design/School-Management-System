@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="include">
+      <UniqueIdentifier>{795E7F09-048F-490B-893E-6408E2C31420}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\auth">
+      <UniqueIdentifier>{85D6CC25-75AB-4A19-86B9-2C3A12ECD230}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\db">
+      <UniqueIdentifier>{86A2E017-EA8F-4CED-AAA6-81683F0193D8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\nlohmann">
+      <UniqueIdentifier>{A60AB477-3C41-406A-BE95-AB1C7A5B2731}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\routes">
+      <UniqueIdentifier>{CF6FEA09-DAAB-427B-9428-84FF26A6CE56}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\util">
+      <UniqueIdentifier>{61EBACF4-071D-4306-B6D6-1082D7EB3962}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{1DB2A944-D60C-4C56-A598-BD3B66B2202C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\auth">
+      <UniqueIdentifier>{0013F2E4-01AB-4CAD-93FD-06006CD8F622}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\db">
+      <UniqueIdentifier>{343B114C-32E9-4D9D-8C7F-B2B65FC9CFE7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\routes">
+      <UniqueIdentifier>{06B60E05-EFD2-4305-85A5-DB693B8F659F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\util">
+      <UniqueIdentifier>{98A05C0F-836B-4F2E-807C-C1AD667EC3C6}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\auth\Crypto.cpp">
+      <Filter>src\auth</Filter>
+    </ClCompile>
+    <ClCompile Include="src\auth\Password.cpp">
+      <Filter>src\auth</Filter>
+    </ClCompile>
+    <ClCompile Include="src\auth\Session.cpp">
+      <Filter>src\auth</Filter>
+    </ClCompile>
+    <ClCompile Include="src\db\Database.cpp">
+      <Filter>src\db</Filter>
+    </ClCompile>
+    <ClCompile Include="src\main.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="src\routes\AdminExtraRoutes.cpp">
+      <Filter>src\routes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\routes\AdminRoutes.cpp">
+      <Filter>src\routes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\routes\AdminStructureRoutes.cpp">
+      <Filter>src\routes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\routes\AuthRoutes.cpp">
+      <Filter>src\routes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\routes\StudentRoutes.cpp">
+      <Filter>src\routes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\routes\TeacherExtraRoutes.cpp">
+      <Filter>src\routes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\routes\TeacherRoutes.cpp">
+      <Filter>src\routes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\util\Config.cpp">
+      <Filter>src\util</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\auth\Crypto.h">
+      <Filter>include\auth</Filter>
+    </ClInclude>
+    <ClInclude Include="include\auth\Password.h">
+      <Filter>include\auth</Filter>
+    </ClInclude>
+    <ClInclude Include="include\auth\Session.h">
+      <Filter>include\auth</Filter>
+    </ClInclude>
+    <ClInclude Include="include\db\Database.h">
+      <Filter>include\db</Filter>
+    </ClInclude>
+    <ClInclude Include="include\httplib.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\nlohmann\json.hpp">
+      <Filter>include\nlohmann</Filter>
+    </ClInclude>
+    <ClInclude Include="include\routes\AdminRoutes.h">
+      <Filter>include\routes</Filter>
+    </ClInclude>
+    <ClInclude Include="include\routes\AuthRoutes.h">
+      <Filter>include\routes</Filter>
+    </ClInclude>
+    <ClInclude Include="include\routes\StudentRoutes.h">
+      <Filter>include\routes</Filter>
+    </ClInclude>
+    <ClInclude Include="include\routes\TeacherRoutes.h">
+      <Filter>include\routes</Filter>
+    </ClInclude>
+    <ClInclude Include="include\util\Config.h">
+      <Filter>include\util</Filter>
+    </ClInclude>
+    <ClInclude Include="include\util\Json.h">
+      <Filter>include\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\routes\AdminCommon.h">
+      <Filter>src\routes</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

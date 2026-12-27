@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classes &amp; Sections - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Classes &amp; Sections</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="classes-section" aria-labelledby="classes-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="classes-heading">Classes</h2>
+            <button type="button" class="add-button" id="add-class">Add Class</button>
+          </div>
+          <div class="toolbar">
+            <div class="field">
+              <label for="class-search">Search classes</label>
+              <input type="search" id="class-search" autocomplete="off"
+                     aria-describedby="class-search-hint">
+              <p class="field-hint" id="class-search-hint">Class, section or academic year.</p>
+            </div>
+            <div class="field field--check">
+              <label class="check-field" for="class-include-inactive">
+                <input type="checkbox" id="class-include-inactive">
+                <span>Show inactive</span>
+              </label>
+            </div>
+          </div>
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Class records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Class</th>
+                  <th scope="col">Section</th>
+                  <th scope="col">Academic Year</th>
+                  <th scope="col">Students</th>
+                  <th scope="col">Class Teacher</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="classes-body">
+                <tr><td colspan="7"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="classes-pagination" aria-label="Classes pages"></nav>
+        </section>
+
+        <section class="admin-section" id="sections-section" aria-labelledby="sections-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="sections-heading">Sections</h2>
+            <button type="button" class="add-button" id="add-section">Add Section</button>
+          </div>
+          <div class="toolbar">
+            <div class="field">
+              <label for="section-search">Search sections</label>
+              <input type="search" id="section-search" autocomplete="off">
+            </div>
+            <div class="field field--check">
+              <label class="check-field" for="section-include-inactive">
+                <input type="checkbox" id="section-include-inactive">
+                <span>Show inactive</span>
+              </label>
+            </div>
+          </div>
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Section records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Classes</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="sections-body">
+                <tr><td colspan="4"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="sections-pagination" aria-label="Sections pages"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="class-dialog" aria-labelledby="class-dialog-title">
+    <div class="dialog-body">
+      <h2 id="class-dialog-title">Add Class</h2>
+      <form id="class-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="class-name">Class name <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="class-name" name="name" required autocomplete="off"
+                   aria-describedby="class-name-hint class-form-name-error">
+            <p class="field-hint" id="class-name-hint">For example 8, 9 or 10.</p>
+            <p class="field-error" id="class-form-name-error" data-error-for="name"></p>
+          </div>
+          <div class="field">
+            <label for="class-sectionId">Section <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="class-sectionId" name="sectionId" required
+                    aria-describedby="class-form-sectionId-error">
+              <option value="">Select a section</option>
+            </select>
+            <p class="field-error" id="class-form-sectionId-error" data-error-for="sectionId"></p>
+          </div>
+          <div class="field">
+            <label for="class-academicYear">Academic year <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="class-academicYear" name="academicYear" required
+                   autocomplete="off" aria-describedby="class-year-hint class-form-academicYear-error">
+            <p class="field-hint" id="class-year-hint">For example 2026-27.</p>
+            <p class="field-error" id="class-form-academicYear-error" data-error-for="academicYear"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit" id="class-submit">Save Class</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="section-dialog" aria-labelledby="section-dialog-title">
+    <div class="dialog-body">
+      <h2 id="section-dialog-title">Add Section</h2>
+      <form id="section-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="field">
+          <label for="section-name">Section name <span class="required-mark" aria-hidden="true">*</span></label>
+          <input type="text" id="section-name" name="name" required autocomplete="off"
+                 aria-describedby="section-name-hint section-form-name-error">
+          <p class="field-hint" id="section-name-hint">For example A, B or C.</p>
+          <p class="field-error" id="section-form-name-error" data-error-for="name"></p>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit" id="section-submit">Save Section</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const classDialog = document.getElementById("class-dialog");
+    const classForm = document.getElementById("class-form");
+    const sectionDialog = document.getElementById("section-dialog");
+    const sectionForm = document.getElementById("section-form");
+    let editingClassId = null;
+    let editingSectionId = null;
+    let classesList = null;
+    let sectionsList = null;
+
+    function classRow(item) {
+      const row = document.createElement("tr");
+      if (!item.isActive) row.className = "row--inactive";
+      row.appendChild(el("td", item.className || item.name));
+      row.appendChild(el("td", item.sectionName || "-"));
+      row.appendChild(el("td", item.academicYear || "-"));
+      row.appendChild(el("td", item.studentCount ?? 0));
+      row.appendChild(el("td", item.classTeacherName || "Not assigned"));
+      const statusCell = document.createElement("td");
+      statusCell.appendChild(statusBadge(item.isActive));
+      row.appendChild(statusCell);
+      const label = item.className || item.name;
+      row.appendChild(actionsCell([
+        actionButton("Edit", `Edit class ${label}`,
+          () => openClassForm(item), "button-secondary"),
+        actionButton(item.isActive ? "Deactivate" : "Reactivate",
+          `${item.isActive ? "Deactivate" : "Reactivate"} class ${label}`,
+          () => toggleRecordStatus({
+            url: `/api/admin/classes/${item.id}`,
+            name: `Class ${label}`,
+            isActive: item.isActive,
+            onDone: () => classesList.refresh(),
+          }), "button-secondary"),
+        actionButton("Delete", `Delete class ${label}`,
+          () => deleteRecord({
+            url: `/api/admin/classes/${item.id}`,
+            name: `Class ${label}`,
+            onDone: () => classesList.refresh(),
+          }), "button-danger"),
+      ]));
+      return row;
+    }
+
+    function sectionRow(item) {
+      const row = document.createElement("tr");
+      if (!item.isActive) row.className = "row--inactive";
+      row.appendChild(el("td", item.name));
+      row.appendChild(el("td", item.classCount ?? 0));
+      const statusCell = document.createElement("td");
+      statusCell.appendChild(statusBadge(item.isActive));
+      row.appendChild(statusCell);
+      row.appendChild(actionsCell([
+        actionButton("Edit", `Edit section ${item.name}`,
+          () => openSectionForm(item), "button-secondary"),
+        actionButton(item.isActive ? "Deactivate" : "Reactivate",
+          `${item.isActive ? "Deactivate" : "Reactivate"} section ${item.name}`,
+          () => toggleRecordStatus({
+            url: `/api/admin/sections/${item.id}`,
+            name: `Section ${item.name}`,
+            isActive: item.isActive,
+            onDone: () => sectionsList.refresh(),
+          }), "button-secondary"),
+        actionButton("Delete", `Delete section ${item.name}`,
+          () => deleteRecord({
+            url: `/api/admin/sections/${item.id}`,
+            name: `Section ${item.name}`,
+            onDone: () => sectionsList.refresh(),
+          }), "button-danger"),
+      ]));
+      return row;
+    }
+
+    async function openClassForm(item) {
+      editingClassId = item ? item.id : null;
+      document.getElementById("class-dialog-title").textContent =
+        item ? `Edit Class - ${item.className || item.name}` : "Add Class";
+      document.getElementById("class-submit").textContent =
+        item ? "Save Changes" : "Add Class";
+      classForm.reset();
+      clearFormErrors(classForm);
+      try {
+        await loadSectionOptions(classForm.elements.sectionId, {
+          includeInactive: true,
+          placeholder: "Select a section",
+          selectedValue: item ? item.sectionId : "",
+        });
+      } catch (error) {
+        showError(`Could not load sections: ${error.message}`);
+      }
+      if (item) {
+        classForm.elements.name.value = item.name || "";
+        classForm.elements.sectionId.value =
+          item.sectionId ? String(item.sectionId) : "";
+        classForm.elements.academicYear.value = item.academicYear || "";
+      }
+      openDialog(classDialog, "#class-name");
+    }
+
+    async function submitClass(form) {
+      if (!validateForm(form, [
+        { name: "name", label: "Class name", required: true },
+        { name: "sectionId", label: "Section", required: true },
+        { name: "academicYear", label: "Academic year", required: true },
+      ])) return;
+      const values = formValues(form, ["name", "sectionId", "academicYear"]);
+      const body = {
+        name: values.name,
+        sectionId: Number(values.sectionId),
+        academicYear: values.academicYear,
+      };
+      const data = editingClassId
+        ? await api(`/api/admin/classes/${editingClassId}`, { method: "PUT", body })
+        : await api("/api/admin/classes", { method: "POST", body });
+      closeDialog(classDialog);
+      showSuccess(data.message ||
+        (editingClassId ? "Class updated." : "Class added."));
+      await classesList.refresh();
+      await sectionsList.refresh(); // section class counts may change
+    }
+
+    function openSectionForm(item) {
+      editingSectionId = item ? item.id : null;
+      document.getElementById("section-dialog-title").textContent =
+        item ? `Edit Section - ${item.name}` : "Add Section";
+      document.getElementById("section-submit").textContent =
+        item ? "Save Changes" : "Add Section";
+      sectionForm.reset();
+      clearFormErrors(sectionForm);
+      if (item) sectionForm.elements.name.value = item.name || "";
+      openDialog(sectionDialog, "#section-name");
+    }
+
+    async function submitSection(form) {
+      if (!validateForm(form, [
+        { name: "name", label: "Section name", required: true },
+      ])) return;
+      const body = formValues(form, ["name"]);
+      const data = editingSectionId
+        ? await api(`/api/admin/sections/${editingSectionId}`, { method: "PUT", body })
+        : await api("/api/admin/sections", { method: "POST", body });
+      closeDialog(sectionDialog);
+      showSuccess(data.message ||
+        (editingSectionId ? "Section updated." : "Section added."));
+      await sectionsList.refresh();
+      await classesList.refresh(); // class section names may change
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Classes & Sections", "classes");
+        if (!user) return;
+
+        classesList = createListController({
+          section: document.getElementById("classes-section"),
+          tbody: document.getElementById("classes-body"),
+          pagination: document.getElementById("classes-pagination"),
+          colCount: 7,
+          emptyMessage: "No classes found. Add a section first if needed, then add a class.",
+          fetchPage: (state) => api("/api/admin/classes" + buildQuery({
+            search: state.search,
+            includeInactive: state.filters.includeInactive,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: classRow,
+        });
+        sectionsList = createListController({
+          section: document.getElementById("sections-section"),
+          tbody: document.getElementById("sections-body"),
+          pagination: document.getElementById("sections-pagination"),
+          colCount: 4,
+          emptyMessage: "No sections found. Add a section such as A or B.",
+          fetchPage: (state) => api("/api/admin/sections" + buildQuery({
+            search: state.search,
+            includeInactive: state.filters.includeInactive,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: sectionRow,
+        });
+
+        wireSearch(document.getElementById("class-search"), classesList);
+        wireSearch(document.getElementById("section-search"), sectionsList);
+        document.getElementById("class-include-inactive")
+          .addEventListener("change", (event) => {
+            classesList.setFilter("includeInactive", event.target.checked);
+          });
+        document.getElementById("section-include-inactive")
+          .addEventListener("change", (event) => {
+            sectionsList.setFilter("includeInactive", event.target.checked);
+          });
+        document.getElementById("add-class")
+          .addEventListener("click", () => openClassForm(null));
+        document.getElementById("add-section")
+          .addEventListener("click", () => openSectionForm(null));
+        setupFormDialog({ dialog: classDialog, form: classForm, onSubmit: submitClass });
+        setupFormDialog({ dialog: sectionDialog, form: sectionForm, onSubmit: submitSection });
+
+        await Promise.all([classesList.load(), sectionsList.load()]);
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

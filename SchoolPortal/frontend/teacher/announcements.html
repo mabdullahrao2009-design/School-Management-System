@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Announcements - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Announcements</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="announcement-form-heading">
+          <h2 id="announcement-form-heading">Post an Announcement</h2>
+          <p class="section-note">
+            Post a notice for one of your assigned classes. Notices
+            disappear automatically after 24 hours. School-wide
+            notices are posted by the Admin and are shown below.
+          </p>
+          <form id="announcement-form" novalidate>
+            <div class="error-summary" id="announcement-error-summary"
+                 tabindex="-1" role="alert" hidden></div>
+            <div class="form-grid">
+              <div id="class-selector-slot">
+                <div class="field class-field">
+                  <span class="field-label">Class</span>
+                  <p class="class-static">Loading your classes...</p>
+                </div>
+              </div>
+              <div class="field field--wide">
+                <label for="announcement-message">Message <span class="required-mark" aria-hidden="true">*</span></label>
+                <textarea id="announcement-message" name="message" required maxlength="1000"
+                          placeholder="For example: Bring your science notebooks tomorrow."
+                          aria-describedby="announcement-count announcement-message-error"></textarea>
+                <p class="char-count" id="announcement-count" aria-live="polite">0 / 1000 characters</p>
+                <p class="field-error" id="announcement-message-error"></p>
+              </div>
+            </div>
+            <div id="controls-message"></div>
+            <div class="form-actions">
+              <button type="submit" id="post-announcement" disabled>Post Announcement</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="announcement-list-heading">
+          <h2 id="announcement-list-heading">Active Announcements</h2>
+          <p class="section-note">Notices disappear after 24 hours.</p>
+          <div id="announcement-area" aria-busy="true">
+            <p class="state" role="status">Loading announcements...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    const messageInput = document.getElementById("announcement-message");
+    const countLine = document.getElementById("announcement-count");
+    const postButton = document.getElementById("post-announcement");
+    const area = document.getElementById("announcement-area");
+    const errorSummary = document.getElementById("announcement-error-summary");
+
+    let assignedClasses = [];
+    let announcements = [];
+    let classSelector = null;
+
+    const classId = () => (classSelector ? classSelector.getValue() : null);
+    const currentClass = () =>
+      assignedClasses.find((cls) => Number(cls.id) === classId()) || null;
+
+    function updateCount() {
+      countLine.textContent = `${messageInput.value.length} / 1000 characters`;
+    }
+    messageInput.addEventListener("input", updateCount);
+
+    function showFormError(message) {
+      errorSummary.hidden = false;
+      errorSummary.textContent = message;
+      errorSummary.focus();
+    }
+
+    function renderAnnouncements() {
+      area.textContent = "";
+      if (!announcements.length) {
+        area.appendChild(el("p",
+          "No active announcements. Post one with the form above; " +
+          "notices disappear after 24 hours.", "empty-state"));
+        return;
+      }
+      const list = el("ul", null, "announcement-list");
+      announcements.forEach((item) => {
+        const card = el("li", null, "announcement-item");
+        card.appendChild(el("p", item.message || "-", "preserve-lines"));
+
+        const meta = el("p", null, "announcement-meta");
+        meta.appendChild(item.isSchoolWide
+          ? badge("School-wide", "accent")
+          : badge(item.classLabel || "Class", "info"));
+        if (item.authorName) meta.appendChild(el("span", `By ${item.authorName}`));
+        const left = el("span", formatTimeLeft(item.timeLeftMinutes));
+        if (item.expiresAtUtc) {
+          left.title = `Expires ${new Date(item.expiresAtUtc).toLocaleString()}`;
+        }
+        meta.appendChild(left);
+        card.appendChild(meta);
+
+        if (item.isOwn) {
+          const actions = el("div", null, "row-actions");
+          const remove = el("button", "Delete", "button-small button-danger");
+          remove.type = "button";
+          remove.setAttribute("aria-label",
+            `Delete announcement: ${String(item.message || "").slice(0, 60)}`);
+          remove.addEventListener("click", () => deleteAnnouncement(item, remove));
+          actions.appendChild(remove);
+          card.appendChild(actions);
+        }
+        list.appendChild(card);
+      });
+      area.appendChild(list);
+    }
+
+    async function loadAnnouncements() {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading announcements...", "state"));
+      try {
+        const data = await api("/api/teacher/announcements");
+        if (Array.isArray(data.classes) && data.classes.length) {
+          assignedClasses = data.classes;
+        }
+        announcements = Array.isArray(data.announcements) ? data.announcements : [];
+        renderAnnouncements();
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load announcements: ${error.message}`,
+          () => loadAnnouncements()));
+        showError(error.message);
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    async function deleteAnnouncement(item, button) {
+      const confirmed = await confirmDialog({
+        title: "Delete this announcement?",
+        message: `"${String(item.message || "").slice(0, 120)}" will be removed ` +
+          "now instead of after 24 hours. This cannot be undone.",
+        confirmLabel: "Delete Announcement",
+        danger: true,
+      });
+      if (!confirmed) return;
+      setButtonBusy(button, true, "Deleting...");
+      try {
+        const data = await api(
+          `/api/teacher/announcements/${encodeURIComponent(item.id)}`,
+          { method: "DELETE" });
+        showSuccess(data.message || "Announcement deleted.");
+        await loadAnnouncements();
+      } catch (error) {
+        setButtonBusy(button, false);
+        showError(`Could not delete the announcement: ${error.message}`);
+      }
+    }
+
+    document.getElementById("announcement-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorSummary.hidden = true;
+      setFieldError(messageInput,
+        document.getElementById("announcement-message-error"), "");
+      const message = messageInput.value.trim();
+      if (!classId()) {
+        showFormError("You need an assigned class before you can post an announcement.");
+        return;
+      }
+      if (!message) {
+        setFieldError(messageInput,
+          document.getElementById("announcement-message-error"),
+          "Write the announcement message.");
+        showFormError("Please fix the fields marked below and try again.");
+        return;
+      }
+      setButtonBusy(postButton, true, "Posting...");
+      try {
+        const data = await api("/api/teacher/announcements", {
+          method: "POST",
+          body: { classId: classId(), message },
+        });
+        showSuccess(data.message ||
+          `Announcement posted for ${classLabel(currentClass())}. It will disappear after 24 hours.`);
+        messageInput.value = "";
+        updateCount();
+        setButtonBusy(postButton, false);
+        await loadAnnouncements();
+      } catch (error) {
+        // Message is preserved so it can be fixed and reposted.
+        setButtonBusy(postButton, false);
+        showFormError(error.message);
+        showError(error.message);
+      }
+    });
+
+    async function initAnnouncements() {
+      updateCount();
+      const data = await api("/api/teacher/announcements");
+      assignedClasses = Array.isArray(data.classes) ? data.classes : [];
+      announcements = Array.isArray(data.announcements) ? data.announcements : [];
+      classSelector = renderClassSelector(
+        document.getElementById("class-selector-slot"), assignedClasses, {
+          id: "announcement-class",
+          label: "Class",
+          emptyText: "No class assigned.",
+        });
+      if (!assignedClasses.length) {
+        document.getElementById("controls-message").appendChild(banner(
+          "You are not assigned to any class yet, so you cannot post an " +
+          "announcement. Ask the Admin to assign you a class.", "warning"));
+        messageInput.disabled = true;
+        postButton.disabled = true;
+      } else {
+        postButton.disabled = false;
+      }
+      renderAnnouncements();
+      area.setAttribute("aria-busy", "false");
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Announcements", "announcements");
+        if (!user) return;
+        await initAnnouncements();
+      } catch (error) {
+        area.setAttribute("aria-busy", "false");
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load announcements: ${error.message}`,
+          () => window.location.reload()));
+        showError(error.message);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

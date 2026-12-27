@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fees - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Fees</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Student portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="fees-heading">
+          <div class="section-head"><h2 id="fees-heading">My Fees</h2></div>
+          <p class="section-note">
+            Download a fee voucher while a fee is Unpaid or Partially
+            Paid. Paid fees show their payment history below.
+          </p>
+          <div id="fees-area" aria-busy="true">
+            <p class="state" role="status">Loading your fees...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/student.js"></script>
+  <!-- Local PDF libraries (no CDN): used for fee vouchers. -->
+  <script src="../assets/vendor/jspdf.umd.min.js"></script>
+  <script src="../assets/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script>
+    const area = document.getElementById("fees-area");
+    // Student details for the voucher header. The fees endpoint does
+    // not carry them, so they come from /api/student/home; if that
+    // fails the logged-in display name is used on its own.
+    let studentProfile = null;
+
+    function renderFees(data) {
+      area.textContent = "";
+      const fees = Array.isArray(data.fees) ? data.fees : [];
+      if (!fees.length) {
+        area.appendChild(el("p",
+          "No fee records yet. When the school adds your monthly fee, " +
+          "it will appear here with its voucher.", "empty-state"));
+        return;
+      }
+
+      const list = el("div", null, "fee-list");
+      fees.forEach((fee) => {
+        const card = el("article", null, "card fee-card");
+        const head = el("div", null, "fee-head");
+        head.appendChild(el("h3", fee.monthLabel || "Fee"));
+        head.appendChild(badge(fee.status || "-", feeStatusKind(fee.status)));
+        card.appendChild(head);
+
+        const amounts = el("dl", null, "amount-list");
+        const amountRow = (label, value, extraClass) => {
+          const row = el("div", null, `amount-row${extraClass ? ` ${extraClass}` : ""}`);
+          row.appendChild(el("dt", label));
+          row.appendChild(el("dd", value));
+          return row;
+        };
+        amounts.appendChild(amountRow("Total Fee", formatRs(fee.amount)));
+        amounts.appendChild(amountRow("Amount Paid", formatRs(fee.paid)));
+        amounts.appendChild(amountRow("Remaining",
+          fee.status === "Paid" ? formatRs(0) : formatRs(fee.remaining),
+          "amount-row--remaining"));
+        amounts.appendChild(amountRow("Due Date", formatDate(fee.dueDate)));
+        card.appendChild(amounts);
+
+        if (feeNeedsVoucher(fee.status)) {
+          const actions = el("div", null, "row-actions");
+          const voucher = el("button", "Download Voucher", "button-accent");
+          voucher.type = "button";
+          voucher.setAttribute("aria-label",
+            `Download fee voucher for ${fee.monthLabel || "this fee"}`);
+          voucher.addEventListener("click", () => {
+            downloadFeeVoucherPdf(studentProfile || {}, fee,
+              (message) => showError(message));
+          });
+          actions.appendChild(voucher);
+          card.appendChild(actions);
+        }
+
+        const payments = Array.isArray(fee.payments) ? fee.payments : [];
+        const history = el("details", null, "payment-history");
+        history.appendChild(el("summary",
+          `Payment history (${payments.length})`));
+        if (!payments.length) {
+          history.appendChild(el("p", "No payments recorded yet.", "muted"));
+        } else {
+          const paymentList = el("ul", null, "payment-list");
+          payments.forEach((payment) => {
+            const item = el("li", null, "payment-item");
+            item.appendChild(el("span", formatRs(payment.amountPaid), "payment-amount"));
+            item.appendChild(el("span", formatDate(payment.paidOn)));
+            if (payment.method) item.appendChild(el("span", payment.method));
+            if (payment.note) item.appendChild(el("span", payment.note));
+            paymentList.appendChild(item);
+          });
+          history.appendChild(paymentList);
+        }
+        card.appendChild(history);
+        list.appendChild(card);
+      });
+      area.appendChild(list);
+    }
+
+    async function loadFees(user) {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading your fees...", "state"));
+      try {
+        const data = await api("/api/student/fees");
+        try {
+          const home = await api("/api/student/home");
+          studentProfile = home.student || null;
+        } catch {
+          studentProfile = null;
+        }
+        if (!studentProfile && user) {
+          studentProfile = { fullName: user.displayName };
+        }
+        renderFees(data);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load your fees: ${error.message}`,
+          () => loadFees(user)));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initStudentPage("Fees", "fees");
+        if (!user) return;
+        await loadFees(user);
+      } catch (error) {
+        showStudentPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

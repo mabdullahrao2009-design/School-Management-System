@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teachers - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Teachers</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="teachers-section" aria-labelledby="teachers-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="teachers-heading">Teachers</h2>
+            <button type="button" class="add-button" id="add-teacher">Add Teacher</button>
+          </div>
+
+          <div class="toolbar">
+            <div class="field">
+              <label for="teacher-search">Search teachers</label>
+              <input type="search" id="teacher-search" autocomplete="off"
+                     aria-describedby="teacher-search-hint">
+              <p class="field-hint" id="teacher-search-hint">Name, contact number or email.</p>
+            </div>
+            <div class="field field--check">
+              <label class="check-field" for="teacher-include-inactive">
+                <input type="checkbox" id="teacher-include-inactive">
+                <span>Show inactive</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Teacher records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Qualification</th>
+                  <th scope="col">Classes</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="teachers-body">
+                <tr><td colspan="8"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="teachers-pagination" aria-label="Teachers pages"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="teacher-dialog" aria-labelledby="teacher-dialog-title">
+    <div class="dialog-body">
+      <h2 id="teacher-dialog-title">Add Teacher</h2>
+      <form id="teacher-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="teacher-fullName">Full name <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="teacher-fullName" name="fullName" required
+                   autocomplete="off" aria-describedby="teacher-form-fullName-error">
+            <p class="field-error" id="teacher-form-fullName-error" data-error-for="fullName"></p>
+          </div>
+          <div class="field">
+            <label for="teacher-contactNumber">Contact number</label>
+            <input type="tel" id="teacher-contactNumber" name="contactNumber" autocomplete="off">
+            <p class="field-error" data-error-for="contactNumber"></p>
+          </div>
+          <div class="field">
+            <label for="teacher-email">Email</label>
+            <input type="email" id="teacher-email" name="email" autocomplete="off"
+                   aria-describedby="teacher-form-email-error">
+            <p class="field-error" id="teacher-form-email-error" data-error-for="email"></p>
+          </div>
+          <div class="field">
+            <label for="teacher-qualification">Qualification</label>
+            <input type="text" id="teacher-qualification" name="qualification" autocomplete="off">
+            <p class="field-error" data-error-for="qualification"></p>
+          </div>
+          <div class="field">
+            <label for="teacher-joiningDate">Joining date</label>
+            <input type="date" id="teacher-joiningDate" name="joiningDate">
+            <p class="field-error" data-error-for="joiningDate"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit" id="teacher-submit">Save Teacher</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const teacherDialog = document.getElementById("teacher-dialog");
+    const teacherForm = document.getElementById("teacher-form");
+    let editingTeacherId = null;
+    let teachersList = null;
+
+    function teacherRow(item) {
+      const row = document.createElement("tr");
+      if (!item.isActive) row.className = "row--inactive";
+      row.appendChild(el("td", item.fullName));
+      row.appendChild(el("td", item.contactNumber || "-"));
+      row.appendChild(el("td", item.email || "-"));
+      row.appendChild(el("td", item.qualification || "-"));
+      const classes = joinNames(item.classNames);
+      row.appendChild(el("td", classes || "No classes assigned"));
+      row.appendChild(accountCell(item));
+      const statusCell = document.createElement("td");
+      statusCell.appendChild(statusBadge(item.isActive));
+      row.appendChild(statusCell);
+      row.appendChild(actionsCell([
+        actionButton("Edit", `Edit teacher ${item.fullName}`,
+          () => openTeacherForm(item), "button-secondary"),
+        actionButton("Set Password", `Set password for ${item.fullName}`,
+          () => adminSetPassword("teachers", item.id, item.fullName),
+          "button-secondary"),
+        actionButton(item.isActive ? "Deactivate" : "Reactivate",
+          `${item.isActive ? "Deactivate" : "Reactivate"} teacher ${item.fullName}`,
+          () => toggleRecordStatus({
+            url: `/api/admin/teachers/${item.id}`,
+            name: item.fullName,
+            isActive: item.isActive,
+            onDone: () => teachersList.refresh(),
+          }), "button-secondary"),
+        actionButton("Delete", `Delete teacher ${item.fullName}`,
+          () => deleteRecord({
+            url: `/api/admin/teachers/${item.id}`,
+            name: item.fullName,
+            onDone: () => teachersList.refresh(),
+          }), "button-danger"),
+      ]));
+      return row;
+    }
+
+    function openTeacherForm(item) {
+      editingTeacherId = item ? item.id : null;
+      document.getElementById("teacher-dialog-title").textContent =
+        item ? `Edit Teacher - ${item.fullName}` : "Add Teacher";
+      document.getElementById("teacher-submit").textContent =
+        item ? "Save Changes" : "Add Teacher";
+      teacherForm.reset();
+      clearFormErrors(teacherForm);
+      if (item) {
+        teacherForm.elements.fullName.value = item.fullName || "";
+        teacherForm.elements.contactNumber.value = item.contactNumber || "";
+        teacherForm.elements.email.value = item.email || "";
+        teacherForm.elements.qualification.value = item.qualification || "";
+        teacherForm.elements.joiningDate.value =
+          item.joiningDate ? String(item.joiningDate).slice(0, 10) : "";
+      }
+      openDialog(teacherDialog, "#teacher-fullName");
+    }
+
+    async function submitTeacher(form) {
+      if (!validateForm(form, [
+        { name: "fullName", label: "Full name", required: true },
+        { name: "email", label: "Email", email: true },
+      ])) return;
+      const body = formValues(form, [
+        "fullName", "contactNumber", "email", "qualification", "joiningDate",
+      ]);
+      const data = editingTeacherId
+        ? await api(`/api/admin/teachers/${editingTeacherId}`, { method: "PUT", body })
+        : await api("/api/admin/teachers", { method: "POST", body });
+      closeDialog(teacherDialog);
+      showSuccess(data.message ||
+        (editingTeacherId ? "Teacher updated." : "Teacher added."));
+      await teachersList.refresh();
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Teachers", "teachers");
+        if (!user) return;
+
+        teachersList = createListController({
+          section: document.getElementById("teachers-section"),
+          tbody: document.getElementById("teachers-body"),
+          pagination: document.getElementById("teachers-pagination"),
+          colCount: 8,
+          emptyMessage: "No teachers found. Try a different search, or add a teacher.",
+          fetchPage: (state) => api("/api/admin/teachers" + buildQuery({
+            search: state.search,
+            includeInactive: state.filters.includeInactive,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: teacherRow,
+        });
+
+        wireSearch(document.getElementById("teacher-search"), teachersList);
+        document.getElementById("teacher-include-inactive")
+          .addEventListener("change", (event) => {
+            teachersList.setFilter("includeInactive", event.target.checked);
+          });
+        document.getElementById("add-teacher")
+          .addEventListener("click", () => openTeacherForm(null));
+        setupFormDialog({
+          dialog: teacherDialog, form: teacherForm, onSubmit: submitTeacher,
+        });
+        await teachersList.load();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

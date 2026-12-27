@@ -1,0 +1,491 @@
+/* Teacher portal: class chips, upcoming quizzes, today's
+   attendance, P/A toggle sheet, student info and holidays.
+   Teacher pages load tokens + base + layout + this file only (never
+   admin.css), so the few shared patterns they need - status area,
+   toolbar fields, tables, badges, dialogs - are copied here in
+   minimal form. Uses the Plum and Cream design tokens. Mobile first; 360px screens must not scroll
+   sideways - tables scroll inside .table-wrap instead. */
+
+.teacher-section { margin-top: var(--space-4); }
+.teacher-section > h2 { font-size: 1.2rem; margin-bottom: var(--space-2); }
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.section-head h2 { font-size: 1.2rem; }
+.section-note { color: var(--color-muted-foreground); margin-bottom: var(--space-3); }
+
+/* ---------- Status / toast area ---------- */
+.page-status:empty { display: none; }
+.page-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  margin-top: var(--space-4);
+  font-weight: 600;
+}
+.page-status--success { background: var(--color-success-bg); color: var(--color-success); }
+.page-status--error { background: var(--color-danger-bg); color: var(--color-danger); }
+.page-status span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.page-status .status-close {
+  background: none;
+  color: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  padding: var(--space-1) var(--space-2);
+  flex: none;
+}
+
+/* ---------- Toolbar: class picker + date/search + action ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.toolbar .field { margin-bottom: 0; flex: 1 1 180px; min-width: 0; }
+.toolbar .toolbar-action { flex: none; }
+
+.field select {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+.field select[aria-invalid="true"] { border-color: var(--color-danger); }
+.required-mark { color: var(--color-danger); font-weight: 700; }
+
+/* One assigned class: the label is plain text, never a dropdown. */
+.field-label { display: block; font-weight: 600; margin-bottom: var(--space-1); }
+.class-static {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.class-static strong { font-family: var(--font-heading); font-size: 1.05rem; }
+
+/* ---------- Buttons ---------- */
+.button-secondary {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+.button-danger { background: var(--color-danger); color: #ffffff; }
+.button-accent { background: var(--color-accent); color: #ffffff; }
+.button-small {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.9rem;
+}
+/* A link that looks like a button (for example Mark Attendance). */
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  text-decoration: none;
+  transition: filter 200ms ease;
+}
+.button-link:hover { filter: brightness(1.08); }
+.button-link--secondary {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- Data tables ---------- */
+.teacher-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-card);
+}
+.teacher-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 560px;
+}
+.teacher-table-wrap caption {
+  text-align: left;
+  font-weight: 700;
+  font-family: var(--font-heading);
+  padding: var(--space-3) var(--space-4);
+}
+.teacher-table-wrap th,
+.teacher-table-wrap td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.teacher-table-wrap thead th {
+  background: var(--color-muted);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.teacher-table-wrap tbody tr:last-child td { border-bottom: 0; }
+.cell-sub { display: block; color: var(--color-muted-foreground); font-size: 0.85rem; }
+.table-state {
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  color: var(--color-muted-foreground);
+}
+.table-state--error { color: var(--color-danger); }
+.table-state p { margin-bottom: var(--space-3); }
+.table-count { font-weight: 600; margin-bottom: var(--space-2); }
+
+/* Attendance sheet fits a 360px screen without side scrolling:
+   roll + name + one 48px toggle square (plus its word). */
+.attendance-table-wrap table { min-width: 0; }
+.attendance-table-wrap th:first-child,
+.attendance-table-wrap td:first-child { width: 64px; }
+.attendance-table-wrap th:last-child,
+.attendance-table-wrap td:last-child { width: 150px; }
+
+/* ---------- Badges and banners ---------- */
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge--active { background: var(--color-success-bg); color: var(--color-success); }
+.badge--inactive { background: var(--color-muted); color: var(--color-muted-foreground); }
+.badge--warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.badge--info { background: var(--color-muted); color: var(--color-primary); }
+
+.banner {
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  font-weight: 600;
+  margin-bottom: var(--space-4);
+}
+.banner p { margin-bottom: var(--space-2); }
+.banner p:last-child { margin-bottom: 0; }
+.banner--info { background: var(--color-muted); color: var(--color-foreground); }
+.banner--warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.banner--success { background: var(--color-success-bg); color: var(--color-success); }
+.banner--error { background: var(--color-danger-bg); color: var(--color-danger); }
+
+/* ---------- Home: assigned class chips ---------- */
+.class-chips {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.class-chip {
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+  min-width: 0;
+}
+.class-chip-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.class-chip-label {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.class-chip-subjects { color: var(--color-muted-foreground); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.class-chip-meta { color: var(--color-muted-foreground); font-size: 0.9rem; margin-top: var(--space-1); }
+
+/* ---------- Home: upcoming quizzes + today's attendance ---------- */
+.quiz-list,
+.today-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.quiz-item,
+.today-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+}
+.quiz-main,
+.today-main { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.quiz-title,
+.today-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.quiz-detail,
+.today-detail { color: var(--color-muted-foreground); margin-top: var(--space-1); }
+.today-counts { font-weight: 600; margin-top: var(--space-1); }
+.today-counts .count-present { color: var(--color-success); }
+.today-counts .count-absent { color: var(--color-danger); }
+.empty-state {
+  padding: var(--space-4);
+  text-align: center;
+  color: var(--color-muted-foreground);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  margin-top: var(--space-3);
+}
+
+/* ---------- Attendance sheet ---------- */
+.counts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  background: var(--color-muted);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  font-weight: 700;
+  margin-bottom: var(--space-3);
+}
+.counts-bar .count-present { color: var(--color-success); }
+.counts-bar .count-absent { color: var(--color-danger); }
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.sheet-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.sheet-submit .muted { flex: 1 1 200px; }
+
+/* P/A toggle square: 48px target, the letter is always visible so
+   status is never carried by colour alone. */
+.attendance-toggle {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 10px;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  flex: none;
+}
+.attendance-toggle--present { background: var(--color-success); color: #ffffff; }
+.attendance-toggle--absent { background: var(--color-danger); color: #ffffff; }
+.attendance-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.attendance-status-word { font-weight: 600; }
+
+/* ---------- Holidays form ---------- */
+.holiday-form { margin-top: var(--space-3); }
+.form-grid { display: grid; grid-template-columns: 1fr; gap: 0 var(--space-4); }
+.error-summary {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  font-weight: 600;
+  margin-bottom: var(--space-4);
+}
+.error-summary[hidden] { display: none; }
+
+/* ---------- Confirm dialog ---------- */
+dialog.teacher-dialog {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 0;
+  width: calc(100vw - 32px);
+  max-width: 520px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  margin: auto;
+}
+dialog.teacher-dialog::backdrop { background: rgba(30, 27, 75, 0.55); }
+.dialog-body { padding: var(--space-5); }
+.dialog-body h2 { font-size: 1.25rem; margin-bottom: var(--space-3); }
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+}
+
+/* ---------- Wider screens ---------- */
+@media (min-width: 640px) {
+  .class-chips { grid-template-columns: repeat(2, 1fr); }
+  .form-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-grid .field--wide { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Forms, badges, lists ---------- */
+.field textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  resize: vertical;
+}
+.field textarea[aria-invalid="true"] { border-color: var(--color-danger); }
+.char-count { color: var(--color-muted-foreground); font-size: 0.9rem; margin-top: var(--space-1); }
+.form-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+.badge--orange { background: var(--color-warning-bg); color: var(--color-warning); }
+.badge--danger { background: var(--color-danger-bg); color: var(--color-danger); }
+.badge--accent { background: var(--color-accent); color: #ffffff; }
+.row--muted td { color: var(--color-muted-foreground); }
+.preserve-lines { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Custom student dropdown (Results): button + listbox popup.
+   "Result added" rows get a light-orange background AND a text
+   badge, so the state is never carried by colour alone. */
+.student-picker { position: relative; }
+.student-picker-button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+.student-picker-button[aria-invalid="true"] { border-color: var(--color-danger); }
+.student-picker-button .picker-caret { flex: none; color: var(--color-muted-foreground); }
+.student-listbox {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 320px;
+  overflow-y: auto;
+  list-style: none;
+  padding: var(--space-1);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(30, 27, 75, 0.22);
+}
+.student-listbox[hidden] { display: none; }
+.student-option {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.student-option:hover,
+.student-option:focus-visible { background: var(--color-muted); outline: none; }
+.student-option:focus-visible { box-shadow: inset 0 0 0 3px var(--color-primary); }
+.student-option[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--color-primary); }
+.student-option--added { background: var(--color-warning-bg); }
+.student-option--added:hover,
+.student-option--added:focus-visible { background: var(--color-warning-bg); }
+.student-option .option-roll { font-weight: 700; font-family: var(--font-heading); }
+
+/* ---------- Timetable grid ---------- */
+.timetable-wrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-card); }
+.timetable-grid { border-collapse: collapse; width: 100%; min-width: 760px; }
+.timetable-grid caption { text-align: left; font-weight: 700; font-family: var(--font-heading); padding: var(--space-3) var(--space-4); }
+.timetable-grid th, .timetable-grid td { border-bottom: 1px solid var(--color-border); border-right: 1px solid var(--color-border); padding: var(--space-1); vertical-align: top; }
+.timetable-grid thead th { background: var(--color-muted); padding: var(--space-2) var(--space-3); text-align: left; }
+.timetable-grid .period-col {
+  position: sticky; left: 0; z-index: 2;
+  background: var(--color-muted);
+  min-width: 104px; max-width: 124px;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+}
+.timetable-grid thead .period-col { z-index: 3; }
+.period-time { display: block; color: var(--color-muted-foreground); font-size: 0.85rem; font-weight: 400; }
+.timetable-cell {
+  width: 100%; min-height: 72px; height: 100%;
+  display: block; text-align: left;
+  background: var(--color-card); color: var(--color-foreground);
+  border: 1px dashed transparent; border-radius: 8px;
+  padding: var(--space-2); font-weight: 400;
+}
+.timetable-cell:hover { border-color: var(--color-border); background: var(--color-muted); filter: none; }
+.timetable-cell .cell-subject { display: block; font-weight: 700; font-family: var(--font-heading); overflow-wrap: anywhere; }
+.timetable-cell .cell-detail { display: block; color: var(--color-muted-foreground); font-size: 0.85rem; overflow-wrap: anywhere; }
+.timetable-cell--break { background: var(--color-warning-bg); }
+.timetable-cell--break .cell-subject { color: var(--color-warning); }
+.timetable-cell--empty { color: var(--color-muted-foreground); border-color: var(--color-border); text-align: center; }
+.warning-list { list-style: none; padding: 0; display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.warning-list li { overflow-wrap: anywhere; }
+
+/* ---------- Announcements ---------- */
+.announcement-list { list-style: none; padding: 0; display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.announcement-item { border: 1px solid var(--color-border); border-left: 4px solid var(--color-accent); border-radius: var(--radius); padding: var(--space-3) var(--space-4); background: var(--color-card); min-width: 0; }
+.announcement-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--color-muted-foreground); font-size: 0.9rem; margin-top: var(--space-2); }
+.announcement-item .row-actions { margin-top: var(--space-3); }

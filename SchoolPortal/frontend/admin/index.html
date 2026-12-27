@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Admin Dashboard</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="greeting-banner" aria-labelledby="welcome-heading">
+          <h2 id="welcome-heading">Welcome</h2>
+          <p class="muted" id="welcome-line">Loading your portal...</p>
+        </section>
+
+        <section aria-labelledby="stats-heading">
+          <h2 id="stats-heading" class="admin-section">School at a glance</h2>
+          <div class="stat-grid" id="stat-grid" aria-busy="true">
+            <section class="card stat-card" aria-labelledby="stat-students-label">
+              <p class="stat-label" id="stat-students-label">Total Students</p>
+              <p class="stat-value skeleton" id="stat-students">Loading...</p>
+              <p class="stat-detail">Active student records</p>
+            </section>
+            <section class="card stat-card" aria-labelledby="stat-teachers-label">
+              <p class="stat-label" id="stat-teachers-label">Total Teachers</p>
+              <p class="stat-value skeleton" id="stat-teachers">Loading...</p>
+              <p class="stat-detail">Active teacher records</p>
+            </section>
+            <section class="card stat-card" aria-labelledby="stat-classes-label">
+              <p class="stat-label" id="stat-classes-label">Total Classes</p>
+              <p class="stat-value skeleton" id="stat-classes">Loading...</p>
+              <p class="stat-detail">Active class-sections</p>
+            </section>
+            <section class="card stat-card" aria-labelledby="stat-attendance-label">
+              <p class="stat-label" id="stat-attendance-label">Today's Attendance</p>
+              <p class="stat-value skeleton" id="stat-attendance">Loading...</p>
+              <p class="stat-detail" id="stat-attendance-detail">Present today</p>
+            </section>
+            <section class="card stat-card stat-card--accent" aria-labelledby="stat-fees-label">
+              <p class="stat-label" id="stat-fees-label">Unpaid / Partial Fees</p>
+              <p class="stat-value skeleton" id="stat-fees">Loading...</p>
+              <p class="stat-detail" id="stat-fees-detail">Outstanding amount</p>
+              <p><a href="/admin/fees.html">Open Fees</a></p>
+            </section>
+          </div>
+          <div id="dashboard-error"></div>
+        </section>
+
+        <section class="admin-section" aria-labelledby="quick-heading">
+          <h2 id="quick-heading">Quick actions</h2>
+          <ul class="quick-actions">
+            <li><a class="quick-action" href="/admin/students.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"></path><path d="M16 5.5a3.5 3.5 0 0 1 0 6M18.5 15.4c1.6.7 2.7 2.2 3 4.6"></path></svg>
+              <span>Manage Students</span></a></li>
+            <li><a class="quick-action" href="/admin/teachers.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.8-3.2 3.4-5 7-5s6.2 1.8 7 5"></path></svg>
+              <span>Manage Teachers</span></a></li>
+            <li><a class="quick-action" href="/admin/classes.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1"></rect><path d="M12 17v3M8 21h8"></path></svg>
+              <span>Classes &amp; Sections</span></a></li>
+            <li><a class="quick-action" href="/admin/subjects.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"></path><path d="M4 19a2 2 0 0 1 2-2h13"></path></svg>
+              <span>Manage Subjects</span></a></li>
+            <li><a class="quick-action" href="/admin/assignments.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 1 0-6-6l-1.5 1.5"></path><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 1 0 6 6L12.5 17.5"></path></svg>
+              <span>Teacher Assignments</span></a></li>
+            <li><a class="quick-action" href="/admin/accounts.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="15" r="4.5"></circle><path d="M11.5 11.5 20 3M16 7l3 3M13.5 9.5l2.5 2.5"></path></svg>
+              <span>Portal Accounts</span></a></li>
+            <li><a class="quick-action" href="/admin/fees.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 9.5h.01M18 14.5h.01"></path></svg>
+              <span>Fees</span></a></li>
+            <li><a class="quick-action" href="/admin/timetable.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 4v17M16 4v17M3 15h18"></path></svg>
+              <span>Timetable</span></a></li>
+            <li><a class="quick-action" href="/admin/reports.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>
+              <span>Reports</span></a></li>
+            <li><a class="quick-action" href="/admin/import-promote.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg>
+              <span>Import &amp; Promote</span></a></li>
+          </ul>
+        </section>
+
+        <section class="admin-section" aria-labelledby="more-heading">
+          <h2 id="more-heading">Fees, timetable and more</h2>
+          <div class="card-grid">
+            <section class="card tool-card" id="fees" aria-labelledby="fees-heading">
+              <h3 id="fees-heading">Fees</h3>
+              <p>Monthly fees, full/partial payments, vouchers and unpaid list.</p>
+              <p><a class="button-link button-link--secondary" href="/admin/fees.html">Open Fees</a></p>
+            </section>
+            <section class="card tool-card" id="timetable" aria-labelledby="timetable-heading">
+              <h3 id="timetable-heading">Timetable</h3>
+              <p>Edit any class timetable and upload the official timetable PDF.</p>
+              <p><a class="button-link button-link--secondary" href="/admin/timetable.html">Open Timetable</a></p>
+            </section>
+            <section class="card tool-card" id="holidays" aria-labelledby="holidays-heading">
+              <h3 id="holidays-heading">Holidays</h3>
+              <p>School-wide official holidays, plus class holidays set by teachers.</p>
+              <p><a class="button-link button-link--secondary" href="/admin/holidays.html">Open Holidays</a></p>
+            </section>
+            <section class="card tool-card" id="announcements" aria-labelledby="announcements-heading">
+              <h3 id="announcements-heading">Announcements</h3>
+              <p>School-wide notices that expire after 24 hours.</p>
+              <p><a class="button-link button-link--secondary" href="/admin/announcements.html">Open Announcements</a></p>
+            </section>
+            <section class="card tool-card" id="reports" aria-labelledby="reports-heading">
+              <h3 id="reports-heading">Reports</h3>
+              <p>Attendance, fee and result reports with PDF/CSV export.</p>
+              <p><a class="button-link button-link--secondary" href="/admin/reports.html">Open Reports</a></p>
+            </section>
+            <section class="card tool-card" id="activity" aria-labelledby="activity-heading">
+              <h3 id="activity-heading">Activity Log</h3>
+              <p>Who changed attendance, results and fees, and when.</p>
+              <p><a class="button-link button-link--secondary" href="/admin/activity.html">Open Activity Log</a></p>
+            </section>
+            <section class="card tool-card" id="import-promote" aria-labelledby="import-promote-heading">
+              <h3 id="import-promote-heading">Import &amp; Promote</h3>
+              <p>Import students from a CSV file and promote a class to the next class.</p>
+              <p><a class="button-link button-link--secondary" href="/admin/import-promote.html">Open Import &amp; Promote</a></p>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    function setStat(id, value) {
+      const node = document.getElementById(id);
+      node.textContent = value;
+      node.classList.remove("skeleton");
+    }
+
+    async function loadDashboard() {
+      const grid = document.getElementById("stat-grid");
+      const errorBox = document.getElementById("dashboard-error");
+      grid.setAttribute("aria-busy", "true");
+      errorBox.textContent = "";
+      try {
+        const data = await api("/api/admin/dashboard");
+        setStat("stat-students", data.totalStudents ?? "-");
+        setStat("stat-teachers", data.totalTeachers ?? "-");
+        setStat("stat-classes", data.totalClasses ?? "-");
+
+        const attendance = data.attendanceToday || {};
+        if (!attendance.marked || attendance.percentage === null ||
+            attendance.percentage === undefined) {
+          setStat("stat-attendance", "-");
+          document.getElementById("stat-attendance-detail").textContent =
+            "No attendance marked today";
+        } else {
+          const percent = Math.round(Number(attendance.percentage) * 10) / 10;
+          setStat("stat-attendance", `${percent}%`);
+          document.getElementById("stat-attendance-detail").textContent =
+            `${attendance.present} present of ${attendance.marked} marked` +
+            (attendance.absent ? ` (${attendance.absent} absent)` : "");
+        }
+
+        const fees = data.unpaidFees || {};
+        setStat("stat-fees", fees.count ?? "-");
+        document.getElementById("stat-fees-detail").textContent =
+          `${formatRupees(fees.totalOutstanding)} outstanding`;
+      } catch (error) {
+        ["stat-students", "stat-teachers", "stat-classes",
+         "stat-attendance", "stat-fees"].forEach((id) => setStat(id, "-"));
+        const box = el("section", null, "card state state--error");
+        box.setAttribute("role", "alert");
+        box.appendChild(el("h3", "Could not load dashboard figures"));
+        box.appendChild(el("p", error.message));
+        const retry = el("button", "Try again", "button-secondary");
+        retry.type = "button";
+        retry.addEventListener("click", loadDashboard);
+        box.appendChild(retry);
+        errorBox.appendChild(box);
+      } finally {
+        grid.setAttribute("aria-busy", "false");
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Admin Dashboard", "home");
+        if (!user) return;
+        document.getElementById("welcome-heading").textContent =
+          `Welcome, ${user.displayName}`;
+        const expiry = user.sessionExpiresAtUtc
+          ? new Date(user.sessionExpiresAtUtc).toLocaleString()
+          : "-";
+        document.getElementById("welcome-line").textContent =
+          `You are logged in to the Admin portal as ${user.loginId}. ` +
+          `Session expires: ${expiry}.`;
+        await loadDashboard();
+        if (window.location.hash) {
+          const target = document.getElementById(
+            window.location.hash.slice(1));
+          if (target) target.scrollIntoView();
+        }
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Reports</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" aria-labelledby="reports-heading">
+          <h2 id="reports-heading">Reports</h2>
+          <p class="section-note">
+            Attendance, fee and result reports. Export any report as
+            CSV (opens in Excel) or PDF.
+          </p>
+          <div id="meta-message"></div>
+
+          <div class="report-tabs" role="tablist" aria-label="Report type">
+            <button type="button" class="report-tab" role="tab" id="tab-attendance"
+                    aria-selected="true" aria-controls="panel-attendance">Attendance</button>
+            <button type="button" class="report-tab" role="tab" id="tab-fees"
+                    aria-selected="false" aria-controls="panel-fees" tabindex="-1">Fees</button>
+            <button type="button" class="report-tab" role="tab" id="tab-results"
+                    aria-selected="false" aria-controls="panel-results" tabindex="-1">Results</button>
+          </div>
+
+          <section class="report-panel" role="tabpanel" id="panel-attendance"
+                   aria-labelledby="tab-attendance">
+            <div class="toolbar">
+              <div class="field">
+                <label for="att-class">Class</label>
+                <select id="att-class"><option value="">All classes</option></select>
+              </div>
+              <div class="field">
+                <label for="att-from">From date</label>
+                <input type="date" id="att-from">
+              </div>
+              <div class="field">
+                <label for="att-to">To date</label>
+                <input type="date" id="att-to">
+              </div>
+              <button type="button" id="att-load">Load Report</button>
+            </div>
+            <p class="totals-line" id="att-totals" aria-live="polite"></p>
+            <div class="export-actions">
+              <button type="button" class="button-secondary" id="att-csv" disabled>Export CSV</button>
+              <button type="button" class="button-secondary" id="att-pdf" disabled>Export PDF</button>
+            </div>
+            <div class="admin-table-wrap table-wrap" id="att-wrap" aria-busy="false">
+              <table>
+                <caption>Attendance report</caption>
+                <thead><tr id="att-head"></tr></thead>
+                <tbody id="att-body"></tbody>
+                <tfoot id="att-foot"></tfoot>
+              </table>
+            </div>
+          </section>
+
+          <section class="report-panel" role="tabpanel" id="panel-fees"
+                   aria-labelledby="tab-fees" hidden>
+            <div class="toolbar">
+              <div class="field">
+                <label for="fee-month">Month</label>
+                <select id="fee-month"></select>
+              </div>
+              <div class="field">
+                <label for="fee-year">Year</label>
+                <select id="fee-year"></select>
+              </div>
+              <div class="field">
+                <label for="fee-class">Class</label>
+                <select id="fee-class"><option value="">All classes</option></select>
+              </div>
+              <div class="field">
+                <label for="fee-status">Status</label>
+                <select id="fee-status">
+                  <option value="">All statuses</option>
+                  <option value="Unpaid">Unpaid</option>
+                  <option value="Partially Paid">Partially Paid</option>
+                  <option value="Paid">Paid</option>
+                </select>
+              </div>
+              <button type="button" id="fee-load">Load Report</button>
+            </div>
+            <p class="totals-line" id="fee-totals" aria-live="polite"></p>
+            <div class="export-actions">
+              <button type="button" class="button-secondary" id="fee-csv" disabled>Export CSV</button>
+              <button type="button" class="button-secondary" id="fee-pdf" disabled>Export PDF</button>
+            </div>
+            <div class="admin-table-wrap table-wrap" id="fee-wrap" aria-busy="false">
+              <table>
+                <caption>Fee report</caption>
+                <thead><tr id="fee-head"></tr></thead>
+                <tbody id="fee-body"></tbody>
+                <tfoot id="fee-foot"></tfoot>
+              </table>
+            </div>
+          </section>
+
+          <section class="report-panel" role="tabpanel" id="panel-results"
+                   aria-labelledby="tab-results" hidden>
+            <div class="toolbar">
+              <div class="field">
+                <label for="res-class">Class</label>
+                <select id="res-class"><option value="">All classes</option></select>
+              </div>
+              <div class="field">
+                <label for="res-term">Exam term</label>
+                <select id="res-term"><option value="">All terms</option></select>
+              </div>
+              <div class="field">
+                <label for="res-subject">Subject</label>
+                <select id="res-subject"><option value="">All subjects</option></select>
+              </div>
+              <button type="button" id="res-load">Load Report</button>
+            </div>
+            <p class="totals-line" id="res-totals" aria-live="polite"></p>
+            <div class="export-actions">
+              <button type="button" class="button-secondary" id="res-csv" disabled>Export CSV</button>
+              <button type="button" class="button-secondary" id="res-pdf" disabled>Export PDF</button>
+            </div>
+            <div class="admin-table-wrap table-wrap" id="res-wrap" aria-busy="false">
+              <table>
+                <caption>Result report</caption>
+                <thead><tr id="res-head"></tr></thead>
+                <tbody id="res-body"></tbody>
+                <tfoot id="res-foot"></tfoot>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <!-- Local PDF libraries (no CDN): used for report PDFs. -->
+  <script src="../assets/vendor/jspdf.umd.min.js"></script>
+  <script src="../assets/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script>
+    // ----- Accessible tabs -----
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    function selectTab(tab, focus) {
+      tabs.forEach((item) => {
+        const selected = item === tab;
+        item.setAttribute("aria-selected", String(selected));
+        item.tabIndex = selected ? 0 : -1;
+        document.getElementById(item.getAttribute("aria-controls")).hidden = !selected;
+      });
+      if (focus) tab.focus();
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => selectTab(tab, false));
+      tab.addEventListener("keydown", (event) => {
+        let next = null;
+        if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+        else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+        else if (event.key === "Home") next = tabs[0];
+        else if (event.key === "End") next = tabs[tabs.length - 1];
+        if (next) {
+          event.preventDefault();
+          selectTab(next, true);
+        }
+      });
+    });
+
+    // ----- Generic report rendering / export -----
+    // report: { title, subtitle, head, csvRows, pdfRows, foot,
+    //           totalsText, filename, orientation, emptyMessage }
+    const reports = { att: null, fee: null, res: null };
+
+    function renderReport(prefix, report) {
+      reports[prefix] = report;
+      const headRow = document.getElementById(`${prefix}-head`);
+      const tbody = document.getElementById(`${prefix}-body`);
+      const tfoot = document.getElementById(`${prefix}-foot`);
+      headRow.textContent = "";
+      report.head.forEach((text) => {
+        const th = el("th", text);
+        th.scope = "col";
+        headRow.appendChild(th);
+      });
+      tbody.textContent = "";
+      tfoot.textContent = "";
+      if (!report.pdfRows.length) {
+        tableStateRow(tbody, report.head.length, "empty", report.emptyMessage);
+      } else {
+        report.pdfRows.forEach((cells) => {
+          const row = document.createElement("tr");
+          cells.forEach((cell) => row.appendChild(el("td", cell)));
+          tbody.appendChild(row);
+        });
+        if (report.foot) {
+          const row = document.createElement("tr");
+          report.foot.forEach((cell) => {
+            const th = el("th", cell);
+            th.scope = "row";
+            row.appendChild(th);
+          });
+          tfoot.appendChild(row);
+        }
+      }
+      document.getElementById(`${prefix}-totals`).textContent = report.totalsText;
+      const hasRows = report.pdfRows.length > 0;
+      document.getElementById(`${prefix}-csv`).disabled = !hasRows;
+      document.getElementById(`${prefix}-pdf`).disabled = !hasRows;
+    }
+
+    function reportLoading(prefix, colCount) {
+      const wrap = document.getElementById(`${prefix}-wrap`);
+      wrap.setAttribute("aria-busy", "true");
+      tableStateRow(document.getElementById(`${prefix}-body`), colCount,
+        "loading", "Loading report...");
+      document.getElementById(`${prefix}-csv`).disabled = true;
+      document.getElementById(`${prefix}-pdf`).disabled = true;
+    }
+
+    function reportError(prefix, colCount, error, retry) {
+      tableStateRow(document.getElementById(`${prefix}-body`), colCount,
+        "error", `Could not load the report: ${error.message}`, retry);
+      document.getElementById(`${prefix}-totals`).textContent = "";
+    }
+
+    function wireExport(prefix) {
+      document.getElementById(`${prefix}-csv`).addEventListener("click", () => {
+        const report = reports[prefix];
+        if (!report || !report.csvRows.length) return;
+        const rows = report.footCsv
+          ? [...report.csvRows, report.footCsv] : report.csvRows;
+        downloadCsv(`${report.filename}.csv`, report.csvHead || report.head, rows);
+        showSuccess("CSV report downloaded.");
+      });
+      document.getElementById(`${prefix}-pdf`).addEventListener("click", () => {
+        const report = reports[prefix];
+        if (!report || !report.pdfRows.length) return;
+        downloadReportPdf(report.title, report.subtitle, report.head,
+          report.pdfRows, report.orientation,
+          { foot: report.foot, filenameParts: [report.filename] },
+          (message) => showError(message));
+      });
+    }
+    ["att", "fee", "res"].forEach(wireExport);
+
+    function selectedText(selectId) {
+      const select = document.getElementById(selectId);
+      return select.value
+        ? select.options[select.selectedIndex].textContent : "";
+    }
+
+    // ----- Attendance report -----
+    async function loadAttendance() {
+      const classId = document.getElementById("att-class").value;
+      const from = document.getElementById("att-from").value;
+      const to = document.getElementById("att-to").value;
+      reportLoading("att", 8);
+      try {
+        const data = await api("/api/admin/reports/attendance" + buildQuery({
+          classId, from, to,
+        }));
+        const items = Array.isArray(data.items) ? data.items : [];
+        const totals = data.totals || {};
+        const range = `${formatDate(data.from || from)} to ${formatDate(data.to || to)}`;
+        const classText = selectedText("att-class");
+        renderReport("att", {
+          title: "Attendance Report",
+          subtitle: classText || "All classes",
+          head: ["Roll", "Student", "Registration", "Class",
+            "Present", "Absent", "Marked", "Percentage"],
+          csvRows: items.map((item) => [
+            item.rollNumber ?? "", item.studentName || "",
+            item.registrationNumber || "", item.classLabel || "",
+            item.present ?? 0, item.absent ?? 0, item.marked ?? 0,
+            item.percentage ?? "",
+          ]),
+          pdfRows: items.map((item) => [
+            item.rollNumber ?? "-", item.studentName || "-",
+            item.registrationNumber || "-", item.classLabel || "-",
+            item.present ?? 0, item.absent ?? 0, item.marked ?? 0,
+            formatPercentage(item.percentage),
+          ]),
+          foot: ["", `Total (${totals.students ?? items.length} students)`, "", "",
+            totals.present ?? 0, totals.absent ?? 0, totals.marked ?? 0,
+            formatPercentage(totals.percentage)],
+          footCsv: ["", "Total", "", "", totals.present ?? 0,
+            totals.absent ?? 0, totals.marked ?? 0, totals.percentage ?? ""],
+          totalsText: `${range}: ${totals.students ?? items.length} students, ` +
+            `${totals.present ?? 0} present, ${totals.absent ?? 0} absent ` +
+            `of ${totals.marked ?? 0} marked (${formatPercentage(totals.percentage)}).`,
+          filename: `attendance-report-${data.from || from}-to-${data.to || to}`,
+          orientation: "landscape",
+          emptyMessage: "No attendance records for this filter.",
+        });
+      } catch (error) {
+        reportError("att", 8, error, loadAttendance);
+      } finally {
+        document.getElementById("att-wrap").setAttribute("aria-busy", "false");
+      }
+    }
+
+    // ----- Fee report -----
+    async function loadFees() {
+      const month = document.getElementById("fee-month").value;
+      const year = document.getElementById("fee-year").value;
+      const classId = document.getElementById("fee-class").value;
+      const status = document.getElementById("fee-status").value;
+      reportLoading("fee", 9);
+      try {
+        const data = await api("/api/admin/reports/fees" + buildQuery({
+          month, year, classId, status,
+        }));
+        const items = Array.isArray(data.items) ? data.items : [];
+        const totals = data.totals || {};
+        const label = data.monthLabel || monthLabel(month, year);
+        renderReport("fee", {
+          title: "Fee Report",
+          subtitle: label,
+          head: ["Student", "Registration", "Class", "Month", "Amount",
+            "Paid", "Remaining", "Due Date", "Status"],
+          csvRows: items.map((item) => [
+            item.studentName || "", item.registrationNumber || "",
+            item.classLabel || "", item.monthLabel || label,
+            item.amount ?? 0, item.paid ?? 0, item.remaining ?? 0,
+            String(item.dueDate || "").slice(0, 10), item.status || "",
+          ]),
+          pdfRows: items.map((item) => [
+            item.studentName || "-", item.registrationNumber || "-",
+            item.classLabel || "-", item.monthLabel || label,
+            formatRupees(item.amount), formatRupees(item.paid),
+            formatRupees(item.remaining), formatDate(item.dueDate),
+            item.status || "-",
+          ]),
+          foot: [`Total (${totals.count ?? items.length} fees)`, "", "", "",
+            formatRupees(totals.totalBilled), formatRupees(totals.totalCollected),
+            formatRupees(totals.totalOutstanding), "", ""],
+          footCsv: ["Total", "", "", "", totals.totalBilled ?? 0,
+            totals.totalCollected ?? 0, totals.totalOutstanding ?? 0, "", ""],
+          totalsText: `${label}: ${totals.count ?? items.length} fees, ` +
+            `billed ${formatRupees(totals.totalBilled)}, ` +
+            `collected ${formatRupees(totals.totalCollected)}, ` +
+            `outstanding ${formatRupees(totals.totalOutstanding)} ` +
+            `(${totals.paidCount ?? 0} paid, ${totals.partialCount ?? 0} partially paid, ` +
+            `${totals.unpaidCount ?? 0} unpaid).`,
+          filename: `fee-report-${year}-${String(month).padStart(2, "0")}`,
+          orientation: "landscape",
+          emptyMessage: "No fees for this filter.",
+        });
+      } catch (error) {
+        reportError("fee", 9, error, loadFees);
+      } finally {
+        document.getElementById("fee-wrap").setAttribute("aria-busy", "false");
+      }
+    }
+
+    // ----- Result report -----
+    async function loadResults() {
+      const classId = document.getElementById("res-class").value;
+      const examTerm = document.getElementById("res-term").value;
+      const subjectId = document.getElementById("res-subject").value;
+      reportLoading("res", 11);
+      try {
+        const data = await api("/api/admin/reports/results" + buildQuery({
+          classId, examTerm, subjectId,
+        }));
+        const items = Array.isArray(data.items) ? data.items : [];
+        const averages = data.averages || {};
+        const termName = data.termName || selectedText("res-term") || "All terms";
+        renderReport("res", {
+          title: "Result Report",
+          subtitle: termName,
+          head: ["Roll", "Student", "Registration", "Class", "Subject", "Exam Term",
+            "Total", "Obtained", "Quiz", "Percentage", "Grade / Published"],
+          csvRows: items.map((item) => [
+            item.rollNumber ?? "", item.studentName || "",
+            item.registrationNumber || "", item.classLabel || "",
+            item.subjectName || "", `${item.examTerm || ""} ${item.academicYear || ""}`.trim(), item.totalMarks ?? "",
+            item.obtainedMarks ?? "", item.quizMarks ?? "",
+            item.percentage ?? "", item.grade || "",
+            item.isPublished ? "Published" : "Not published",
+          ]),
+          pdfRows: items.map((item) => [
+            item.rollNumber ?? "-", item.studentName || "-",
+            item.registrationNumber || "-", item.classLabel || "-",
+            item.subjectName || "-", `${item.examTerm || "-"} ${item.academicYear || ""}`.trim(), item.totalMarks ?? "-",
+            item.obtainedMarks ?? "-",
+            item.quizMarks === null || item.quizMarks === undefined
+              ? "-" : item.quizMarks,
+            formatPercentage(item.percentage),
+            `${item.grade || "-"} / ${item.isPublished ? "Published" : "Not published"}`,
+          ]),
+          foot: null,
+          footCsv: null,
+          totalsText: `${termName}: ${averages.count ?? items.length} results, ` +
+            `average ${formatPercentage(averages.averagePercentage)}, ` +
+            `highest ${formatPercentage(averages.highestPercentage)}, ` +
+            `lowest ${formatPercentage(averages.lowestPercentage)}.`,
+          // CSV carries Grade and Published as separate columns;
+          // the screen/PDF table combines them in one column.
+          csvHead: ["Roll", "Student", "Registration", "Class",
+            "Subject", "Exam Term", "Total", "Obtained", "Quiz", "Percentage", "Grade",
+            "Published"],
+          filename: `result-report-${(data.termName || "all-terms").replace(/[^A-Za-z0-9]+/g, "-")}`,
+          orientation: "landscape",
+          emptyMessage: "No results for this filter.",
+        });
+      } catch (error) {
+        reportError("res", 11, error, loadResults);
+      } finally {
+        document.getElementById("res-wrap").setAttribute("aria-busy", "false");
+      }
+    }
+
+    document.getElementById("att-load").addEventListener("click", loadAttendance);
+    document.getElementById("fee-load").addEventListener("click", loadFees);
+    document.getElementById("res-load").addEventListener("click", loadResults);
+
+    async function loadMeta() {
+      const data = await api("/api/admin/reports/meta");
+      const classes = Array.isArray(data.classes) ? data.classes : [];
+      const classItems = classes.map((item) => ({
+        value: item.id,
+        label: `${item.label || item.classLabel || item.id}` +
+          `${item.academicYear ? ` (${item.academicYear})` : ""}`,
+      }));
+      ["att-class", "fee-class", "res-class"].forEach((id) => {
+        fillSelect(document.getElementById(id), classItems,
+          { placeholder: "All classes" });
+      });
+      fillSelect(document.getElementById("res-subject"),
+        (Array.isArray(data.subjects) ? data.subjects : []).map((item) => ({
+          value: item.id,
+          label: item.name,
+        })), { placeholder: "All subjects" });
+      fillSelect(document.getElementById("res-term"),
+        (Array.isArray(data.terms) ? data.terms : []).map((item) => ({
+          value: item.name,
+          label: item.name,
+        })), { placeholder: "All terms" });
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Reports", "reports");
+        if (!user) return;
+        const now = currentPakistanMonthYear();
+        const today = pakistanToday();
+        document.getElementById("att-from").value =
+          `${today.slice(0, 8)}01`;
+        document.getElementById("att-to").value = today;
+        fillMonthSelect(document.getElementById("fee-month"), { selected: now.month });
+        fillYearSelect(document.getElementById("fee-year"), { selected: now.year });
+        try {
+          await loadMeta();
+        } catch (error) {
+          document.getElementById("meta-message").appendChild(errorBox(
+            `Could not load report filters: ${error.message}. ` +
+            "Reports can still be loaded for all classes.",
+            () => window.location.reload()));
+        }
+        await loadAttendance();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

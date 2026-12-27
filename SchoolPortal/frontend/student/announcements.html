@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Announcements - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Announcements</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Student portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="announcements-heading">
+          <div class="section-head"><h2 id="announcements-heading">Announcements</h2></div>
+          <p class="section-note">Notices disappear 24 hours after posting.</p>
+          <div id="announcements-area" aria-busy="true">
+            <p class="state" role="status">Loading announcements...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/student.js"></script>
+  <script>
+    const area = document.getElementById("announcements-area");
+
+    function renderAnnouncements(data) {
+      area.textContent = "";
+      const announcements = Array.isArray(data.announcements) ? data.announcements : [];
+      if (!announcements.length) {
+        area.appendChild(el("p",
+          "No announcements right now. Notices disappear 24 hours after posting.",
+          "empty-state"));
+        return;
+      }
+      const list = el("ul", null, "announcement-list");
+      announcements.forEach((item) => {
+        const card = el("li", null, "announcement-item");
+        card.appendChild(el("p", item.message || "-", "preserve-lines"));
+
+        const meta = el("p", null, "announcement-meta");
+        const scope = String(item.scope || "");
+        const isSchoolWide = scope.toLowerCase().includes("school");
+        meta.appendChild(badge(
+          isSchoolWide ? "School-wide" : (item.classLabel || scope || "Class"),
+          isSchoolWide ? "accent" : "info"));
+        if (item.authorName) meta.appendChild(el("span", `By ${item.authorName}`));
+        if (item.createdAtUtc) {
+          meta.appendChild(el("span",
+            `Posted ${new Date(item.createdAtUtc).toLocaleString()}`));
+        }
+        const left = el("span", formatTimeLeft(item.timeLeftMinutes));
+        if (item.expiresAtUtc) {
+          left.title = `Expires ${new Date(item.expiresAtUtc).toLocaleString()}`;
+        }
+        meta.appendChild(left);
+        card.appendChild(meta);
+        list.appendChild(card);
+      });
+      area.appendChild(list);
+    }
+
+    async function loadAnnouncements() {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading announcements...", "state"));
+      try {
+        const data = await api("/api/student/announcements");
+        renderAnnouncements(data);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load announcements: ${error.message}`,
+          () => loadAnnouncements()));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initStudentPage("Announcements", "announcements");
+        if (!user) return;
+        await loadAnnouncements();
+      } catch (error) {
+        showStudentPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Holidays - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- Desktop: left sidebar with every navigation item -->
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="shell-main">
+      <!-- Mobile: top navbar with hamburger menu -->
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Holidays</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="add-holiday-heading">
+          <h2 id="add-holiday-heading">Add a Class Holiday</h2>
+          <p class="section-note">
+            Mark an official holiday for one of your assigned classes.
+            Teachers cannot add or delete school-wide holidays - those
+            are set by the Admin and are shown in the list below.
+            Weekend dates cannot be marked as holidays.
+          </p>
+
+          <form class="holiday-form" id="holiday-form" novalidate>
+            <div class="error-summary" id="holiday-error-summary"
+                 tabindex="-1" role="alert" hidden></div>
+            <div class="form-grid">
+              <!-- Filled by renderClassSelector: a dropdown only when
+                   the teacher has more than one assigned class,
+                   otherwise the class label as plain text. -->
+              <div id="class-selector-slot">
+                <div class="field class-field">
+                  <span class="field-label">Class</span>
+                  <p class="class-static">Loading your classes...</p>
+                </div>
+              </div>
+              <div class="field">
+                <label for="holiday-date">
+                  Date <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <input type="date" id="holiday-date" name="date" required
+                       aria-describedby="holiday-date-error">
+                <p class="field-error" id="holiday-date-error"></p>
+              </div>
+              <div class="field field--wide">
+                <label for="holiday-title">
+                  Holiday title <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <input type="text" id="holiday-title" name="title" required
+                       autocomplete="off" placeholder="For example: Sports Day"
+                       aria-describedby="holiday-title-error">
+                <p class="field-error" id="holiday-title-error"></p>
+              </div>
+            </div>
+            <div id="controls-message"></div>
+            <button type="submit" id="add-holiday" disabled>Add Holiday</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="holidays-list-heading">
+          <h2 id="holidays-list-heading">Holidays</h2>
+          <p class="section-note">
+            School-wide holidays and holidays for your assigned classes.
+          </p>
+          <div class="teacher-table-wrap table-wrap" id="holidays-table-wrap" aria-busy="true">
+            <table>
+              <caption>Holiday list</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Scope</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="holidays-body">
+                <tr><td colspan="4"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    const form = document.getElementById("holiday-form");
+    const dateInput = document.getElementById("holiday-date");
+    const titleInput = document.getElementById("holiday-title");
+    const addButton = document.getElementById("add-holiday");
+    const tbody = document.getElementById("holidays-body");
+    const tableWrap = document.getElementById("holidays-table-wrap");
+    const errorSummary = document.getElementById("holiday-error-summary");
+
+    let classSelector = null;
+    let assignedClasses = [];
+
+    function showFormError(message) {
+      errorSummary.hidden = false;
+      errorSummary.textContent = message;
+      errorSummary.focus();
+    }
+
+    function clearFormErrors() {
+      errorSummary.hidden = true;
+      errorSummary.textContent = "";
+      setFieldError(dateInput, document.getElementById("holiday-date-error"), "");
+      setFieldError(titleInput, document.getElementById("holiday-title-error"), "");
+    }
+
+    function holidayRow(item) {
+      const row = document.createElement("tr");
+      row.appendChild(el("td", formatDateLong(item.date)));
+      row.appendChild(el("td", item.title || "-"));
+      const scopeCell = document.createElement("td");
+      if (item.isSchoolWide) {
+        scopeCell.appendChild(badge("School-wide", "info"));
+      } else {
+        scopeCell.appendChild(el("span", item.classLabel || classLabel(item)));
+      }
+      row.appendChild(scopeCell);
+
+      const actionsCell = document.createElement("td");
+      if (item.canDelete) {
+        const wrap = el("div", null, "row-actions");
+        const remove = el("button", "Delete", "button-small button-danger");
+        remove.type = "button";
+        remove.setAttribute("aria-label",
+          `Delete holiday ${item.title || ""} on ${formatDate(item.date)}`);
+        remove.addEventListener("click", () => deleteHoliday(item, remove));
+        wrap.appendChild(remove);
+        actionsCell.appendChild(wrap);
+      } else {
+        actionsCell.appendChild(el("span", "-", "muted"));
+      }
+      row.appendChild(actionsCell);
+      return row;
+    }
+
+    function renderHolidays(items) {
+      if (!items.length) {
+        tableStateRow(tbody, 4, "empty",
+          "No holidays to show yet. Add a class holiday with the form above.");
+        return;
+      }
+      tbody.textContent = "";
+      items.forEach((item) => tbody.appendChild(holidayRow(item)));
+    }
+
+    // Reload the list (and the class picker) from the server,
+    // keeping the class the teacher had selected.
+    async function loadHolidays() {
+      tableWrap.setAttribute("aria-busy", "true");
+      tableStateRow(tbody, 4, "loading", "Loading holidays...");
+      try {
+        const data = await api("/api/teacher/holidays");
+        assignedClasses = Array.isArray(data.classes) ? data.classes : [];
+        const previousClassId = classSelector ? classSelector.getValue() : null;
+        classSelector = renderClassSelector(
+          document.getElementById("class-selector-slot"),
+          assignedClasses,
+          {
+            id: "holiday-class",
+            label: "Class",
+            selectedId: previousClassId === null ? undefined : previousClassId,
+          });
+
+        const messageArea = document.getElementById("controls-message");
+        messageArea.textContent = "";
+        if (!assignedClasses.length) {
+          messageArea.appendChild(banner(
+            "You are not assigned to any class yet, so you cannot add " +
+            "a class holiday. Ask the Admin to assign you a class.",
+            "warning"));
+          dateInput.disabled = true;
+          titleInput.disabled = true;
+          addButton.disabled = true;
+        } else {
+          dateInput.disabled = false;
+          titleInput.disabled = false;
+          addButton.disabled = false;
+        }
+
+        renderHolidays(Array.isArray(data.items) ? data.items : []);
+      } catch (error) {
+        tableStateRow(tbody, 4, "error",
+          `Could not load holidays: ${error.message}`,
+          () => loadHolidays());
+        showError(error.message);
+      } finally {
+        tableWrap.setAttribute("aria-busy", "false");
+      }
+    }
+
+    async function deleteHoliday(item, button) {
+      const scope = item.isSchoolWide
+        ? "school-wide"
+        : `for ${item.classLabel || "the class"}`;
+      const confirmed = await confirmDialog({
+        title: "Delete this holiday?",
+        message: `"${item.title || "Holiday"}" on ${formatDateLong(item.date)} ` +
+          `(${scope}) will be removed. Attendance can be marked on ` +
+          "that date again. This cannot be undone.",
+        confirmLabel: "Delete Holiday",
+        danger: true,
+      });
+      if (!confirmed) return;
+      button.disabled = true;
+      try {
+        const data = await api(`/api/teacher/holidays/${encodeURIComponent(item.id)}`,
+          { method: "DELETE" });
+        showSuccess(data.message ||
+          `Holiday "${item.title || ""}" on ${formatDate(item.date)} deleted.`);
+        await loadHolidays();
+      } catch (error) {
+        showError(`Could not delete the holiday: ${error.message}`);
+        button.disabled = false;
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearFormErrors();
+
+      const classId = classSelector ? classSelector.getValue() : null;
+      const date = dateInput.value;
+      const title = titleInput.value.trim();
+      let valid = true;
+      if (!classId) {
+        showFormError("You need an assigned class before you can add a holiday.");
+        return;
+      }
+      if (!date) {
+        setFieldError(dateInput,
+          document.getElementById("holiday-date-error"),
+          "Choose the holiday date.");
+        valid = false;
+      }
+      if (!title) {
+        setFieldError(titleInput,
+          document.getElementById("holiday-title-error"),
+          "Write a title for the holiday.");
+        valid = false;
+      }
+      if (!valid) {
+        showFormError("Please fix the fields marked below and try again.");
+        return;
+      }
+
+      const cls = assignedClasses.find((item) => Number(item.id) === classId);
+      const label = cls ? classLabel(cls) : "the selected class";
+      const confirmed = await confirmDialog({
+        title: "Add this holiday?",
+        message: `"${title}" on ${formatDateLong(date)} for ${label}. ` +
+          "Attendance cannot be marked for this class on that date.",
+        confirmLabel: "Add Holiday",
+      });
+      if (!confirmed) return;
+
+      addButton.disabled = true;
+      addButton.textContent = "Adding...";
+      try {
+        const data = await api("/api/teacher/holidays", {
+          method: "POST",
+          body: { classId, date, title },
+        });
+        showSuccess(data.message ||
+          `Holiday "${title}" added for ${label} on ${formatDate(date)}.`);
+        dateInput.value = "";
+        titleInput.value = "";
+        await loadHolidays();
+      } catch (error) {
+        // Server rules (for example a weekend date, or a date that
+        // is already a holiday) are shown here; inputs are kept.
+        showFormError(error.message);
+        showError(error.message);
+      } finally {
+        addButton.disabled = !assignedClasses.length;
+        addButton.textContent = "Add Holiday";
+      }
+    });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Holidays", "holidays");
+        if (!user) return; // redirect to login / correct portal
+        await loadHolidays();
+      } catch (error) {
+        tableWrap.setAttribute("aria-busy", "false");
+        showTeacherPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

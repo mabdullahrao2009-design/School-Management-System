@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subjects - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Subjects</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="subjects-section" aria-labelledby="subjects-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="subjects-heading">Subjects</h2>
+            <button type="button" class="add-button" id="add-subject">Add Subject</button>
+          </div>
+          <div class="toolbar">
+            <div class="field">
+              <label for="subject-search">Search subjects</label>
+              <input type="search" id="subject-search" autocomplete="off"
+                     aria-describedby="subject-search-hint">
+              <p class="field-hint" id="subject-search-hint">Subject name.</p>
+            </div>
+            <div class="field field--check">
+              <label class="check-field" for="subject-include-inactive">
+                <input type="checkbox" id="subject-include-inactive">
+                <span>Show inactive</span>
+              </label>
+            </div>
+          </div>
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Subject records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Classes</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="subjects-body">
+                <tr><td colspan="4"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="subjects-pagination" aria-label="Subjects pages"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="subject-dialog" aria-labelledby="subject-dialog-title">
+    <div class="dialog-body">
+      <h2 id="subject-dialog-title">Add Subject</h2>
+      <form id="subject-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="subject-name">Subject name <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="subject-name" name="name" required autocomplete="off"
+                   aria-describedby="subject-form-name-error">
+            <p class="field-error" id="subject-form-name-error" data-error-for="name"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit" id="subject-submit">Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const subjectDialog = document.getElementById("subject-dialog");
+    const subjectForm = document.getElementById("subject-form");
+    let editingSubjectId = null;
+    let subjectsList = null;
+
+    function subjectRow(item) {
+      const row = document.createElement("tr");
+      if (!item.isActive) row.className = "row--inactive";
+      row.appendChild(el("td", item.name));
+      row.appendChild(el("td", item.classCount ?? 0));
+      const statusCell = document.createElement("td");
+      statusCell.appendChild(statusBadge(item.isActive));
+      row.appendChild(statusCell);
+      row.appendChild(actionsCell([
+        actionButton("Edit", `Edit subject ${item.name}`,
+          () => openSubjectForm(item), "button-secondary"),
+        actionButton(item.isActive ? "Deactivate" : "Reactivate",
+          `${item.isActive ? "Deactivate" : "Reactivate"} subject ${item.name}`,
+          () => toggleRecordStatus({
+            url: `/api/admin/subjects/${item.id}`,
+            name: item.name,
+            isActive: item.isActive,
+            onDone: () => subjectsList.refresh(),
+          }), "button-secondary"),
+        actionButton("Delete", `Delete subject ${item.name}`,
+          () => deleteRecord({
+            url: `/api/admin/subjects/${item.id}`,
+            name: item.name,
+            onDone: () => subjectsList.refresh(),
+          }), "button-danger"),
+      ]));
+      return row;
+    }
+
+    function openSubjectForm(item) {
+      editingSubjectId = item ? item.id : null;
+      document.getElementById("subject-dialog-title").textContent =
+        item ? `Edit Subject - ${item.name}` : "Add Subject";
+      document.getElementById("subject-submit").textContent =
+        item ? "Save Changes" : "Add Subject";
+      subjectForm.reset();
+      clearFormErrors(subjectForm);
+      if (item) {
+        subjectForm.elements.name.value = item.name || "";
+      }
+      openDialog(subjectDialog, "#subject-name");
+    }
+
+    async function submitSubject(form) {
+      if (!validateForm(form, [
+        { name: "name", label: "Subject name", required: true },
+      ])) return;
+      const body = formValues(form, ["name"]);
+      const data = editingSubjectId
+        ? await api(`/api/admin/subjects/${editingSubjectId}`, { method: "PUT", body })
+        : await api("/api/admin/subjects", { method: "POST", body });
+      closeDialog(subjectDialog);
+      showSuccess(data.message ||
+        (editingSubjectId ? "Subject updated." : "Subject added."));
+      await subjectsList.refresh();
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Subjects", "subjects");
+        if (!user) return;
+
+        subjectsList = createListController({
+          section: document.getElementById("subjects-section"),
+          tbody: document.getElementById("subjects-body"),
+          pagination: document.getElementById("subjects-pagination"),
+          colCount: 4,
+          emptyMessage: "No subjects found. Try a different search, or add a subject.",
+          fetchPage: (state) => api("/api/admin/subjects" + buildQuery({
+            search: state.search,
+            includeInactive: state.filters.includeInactive,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: subjectRow,
+        });
+
+        wireSearch(document.getElementById("subject-search"), subjectsList);
+        document.getElementById("subject-include-inactive")
+          .addEventListener("change", (event) => {
+            subjectsList.setFilter("includeInactive", event.target.checked);
+          });
+        document.getElementById("add-subject")
+          .addEventListener("click", () => openSubjectForm(null));
+        setupFormDialog({
+          dialog: subjectDialog, form: subjectForm, onSubmit: submitSubject,
+        });
+        await subjectsList.load();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

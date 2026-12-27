@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Activity Log - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Activity Log</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="activity-section" aria-labelledby="activity-heading" aria-busy="true">
+          <h2 id="activity-heading">Activity Log</h2>
+          <p class="section-note">
+            Who changed students, attendance, results, fees and other
+            records, and when (Pakistan time).
+          </p>
+
+          <div class="toolbar">
+            <div class="field">
+              <label for="log-search">Search activity</label>
+              <input type="search" id="log-search" autocomplete="off"
+                     aria-describedby="log-search-hint">
+              <p class="field-hint" id="log-search-hint">Name, login ID or detail text.</p>
+            </div>
+            <div class="field">
+              <label for="log-entity">Record type</label>
+              <input type="text" id="log-entity" list="entity-types" autocomplete="off"
+                     placeholder="For example: Fee">
+              <datalist id="entity-types">
+                <option value="Student"></option>
+                <option value="Teacher"></option>
+                <option value="Class"></option>
+                <option value="Subject"></option>
+                <option value="Fee"></option>
+                <option value="Payment"></option>
+                <option value="Attendance"></option>
+                <option value="Result"></option>
+                <option value="Timetable"></option>
+                <option value="Holiday"></option>
+                <option value="Announcement"></option>
+                <option value="Account"></option>
+              </datalist>
+            </div>
+            <div class="field">
+              <label for="log-action">Action</label>
+              <input type="text" id="log-action" list="action-types" autocomplete="off"
+                     placeholder="For example: Create">
+              <datalist id="action-types">
+                <option value="Create"></option>
+                <option value="Update"></option>
+                <option value="Delete"></option>
+                <option value="Publish"></option>
+                <option value="Import"></option>
+                <option value="Promote"></option>
+              </datalist>
+            </div>
+            <div class="field">
+              <label for="log-from">From date</label>
+              <input type="date" id="log-from">
+            </div>
+            <div class="field">
+              <label for="log-to">To date</label>
+              <input type="date" id="log-to">
+            </div>
+            <button type="button" class="button-secondary" id="log-clear">Clear Filters</button>
+          </div>
+
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Activity records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Time (PKT)</th>
+                  <th scope="col">Who</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Record</th>
+                  <th scope="col">Details</th>
+                </tr>
+              </thead>
+              <tbody id="activity-body">
+                <tr><td colspan="5"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="activity-pagination" aria-label="Activity pages"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const filters = { entityType: "", action: "", from: "", to: "" };
+
+    function renderRow(item) {
+      const row = document.createElement("tr");
+      // createdAtPkt is already Pakistan time from the server; fall
+      // back to formatting the UTC value in the browser.
+      row.appendChild(el("td",
+        item.createdAtPkt || formatDateTime(item.createdAtUtc)));
+      const whoCell = document.createElement("td");
+      whoCell.appendChild(el("span", item.displayName || item.loginId || "-"));
+      const whoSub = [item.loginId, item.role].filter(Boolean).join(" · ");
+      if (whoSub) whoCell.appendChild(el("span", whoSub, "cell-sub"));
+      row.appendChild(whoCell);
+      const actionCell = document.createElement("td");
+      actionCell.appendChild(badge(item.action || "-", "info"));
+      row.appendChild(actionCell);
+      row.appendChild(el("td",
+        `${item.entityType || "-"}${item.entityId !== null && item.entityId !== undefined ? ` #${item.entityId}` : ""}`));
+      row.appendChild(el("td", formatAuditDetails(item), "preserve-lines"));
+      return row;
+    }
+
+    const controller = createListController({
+      section: document.getElementById("activity-section"),
+      tbody: document.getElementById("activity-body"),
+      pagination: document.getElementById("activity-pagination"),
+      colCount: 5,
+      emptyMessage: "No activity matches this filter.",
+      fetchPage: (state) => api("/api/admin/audit-log" + buildQuery({
+        search: state.search,
+        entityType: filters.entityType,
+        action: filters.action,
+        from: filters.from,
+        to: filters.to,
+        page: state.page,
+        pageSize: state.pageSize,
+      })),
+      renderRow,
+    });
+
+    wireSearch(document.getElementById("log-search"), controller);
+    const applyEntityFilter = debounce((value) => {
+      filters.entityType = value;
+      controller.resetAndLoad();
+    }, 300);
+    const applyActionFilter = debounce((value) => {
+      filters.action = value;
+      controller.resetAndLoad();
+    }, 300);
+    document.getElementById("log-entity").addEventListener("input", (event) => {
+      applyEntityFilter(event.target.value.trim());
+    });
+    document.getElementById("log-action").addEventListener("input", (event) => {
+      applyActionFilter(event.target.value.trim());
+    });
+    document.getElementById("log-from").addEventListener("change", (event) => {
+      filters.from = event.target.value;
+      controller.resetAndLoad();
+    });
+    document.getElementById("log-to").addEventListener("change", (event) => {
+      filters.to = event.target.value;
+      controller.resetAndLoad();
+    });
+    document.getElementById("log-clear").addEventListener("click", () => {
+      ["log-search", "log-entity", "log-action", "log-from", "log-to"]
+        .forEach((id) => { document.getElementById(id).value = ""; });
+      filters.entityType = "";
+      filters.action = "";
+      filters.from = "";
+      filters.to = "";
+      controller.setSearch("");
+    });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Activity Log", "activity");
+        if (!user) return;
+        await controller.load();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

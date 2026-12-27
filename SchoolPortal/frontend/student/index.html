@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Home - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- Desktop: left sidebar with every navigation item -->
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="shell-main">
+      <!-- Mobile: top navbar with hamburger menu -->
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Student Home</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Student portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <div id="home-area" aria-busy="true">
+          <p class="state" role="status">Loading your home page...</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/student.js"></script>
+  <!-- Local PDF libraries (no CDN): used for the fee voucher. -->
+  <script src="../assets/vendor/jspdf.umd.min.js"></script>
+  <script src="../assets/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script>
+    const area = document.getElementById("home-area");
+
+    function profileItem(label, value) {
+      const item = el("div", null, "profile-item");
+      item.appendChild(el("dt", label));
+      item.appendChild(el("dd", value === null || value === undefined || value === "" ? "-" : value));
+      return item;
+    }
+
+    function sectionCard(headingId, title) {
+      const card = el("section", null, "card");
+      card.setAttribute("aria-labelledby", headingId);
+      const head = el("div", null, "section-head");
+      const heading = el("h2", title);
+      heading.id = headingId;
+      head.appendChild(heading);
+      card.appendChild(head);
+      return { card, head };
+    }
+
+    function renderHome(data) {
+      area.textContent = "";
+      const student = data.student || {};
+      const attendance = data.attendance || {};
+      const subjects = Array.isArray(data.subjects) ? data.subjects : [];
+      const quizzes = Array.isArray(data.upcomingQuizzes) ? data.upcomingQuizzes : [];
+      const fee = data.fee || { status: "No Fee Record" };
+
+      // --- Greeting banner ---
+      const bannerEl = el("section", null, "greeting-banner");
+      bannerEl.appendChild(el("h2", `Hi, ${student.fullName || "Student"}`));
+      bannerEl.appendChild(el("p",
+        [student.classLabel ? `Class ${student.classLabel}` : "",
+         student.registrationNumber || ""].filter(Boolean).join(" · "),
+        "muted"));
+      area.appendChild(bannerEl);
+
+      // --- Stat cards ---
+      const stats = el("div", null, "stat-grid");
+      const statCard = (label, value) => {
+        const card = el("section", null, "card stat-card");
+        card.appendChild(el("p", label, "stat-label"));
+        card.appendChild(el("p", String(value), "stat-value"));
+        return card;
+      };
+      stats.appendChild(statCard("Subjects",
+        Number(data.subjectCount ?? subjects.length) || 0));
+      stats.appendChild(statCard("Upcoming Quizzes", quizzes.length));
+      stats.appendChild(statCard("Attendance",
+        attendance.percentage === null || attendance.percentage === undefined
+          ? "-" : formatPercentage(attendance.percentage)));
+      stats.appendChild(statCard("Fee Remaining",
+        fee.status === "Paid" ? formatRs(0) : formatRs(fee.remaining || 0)));
+      area.appendChild(stats);
+
+      // --- Profile ---
+      const profile = sectionCard("profile-heading", "My Details");
+      const profileGrid = el("dl", null, "profile-grid");
+      profileGrid.appendChild(profileItem("Student Name", student.fullName));
+      profileGrid.appendChild(profileItem("Father Name", student.fatherName));
+      profileGrid.appendChild(profileItem("Registration Number", student.registrationNumber));
+      profileGrid.appendChild(profileItem("Class", student.className));
+      profileGrid.appendChild(profileItem("Section", student.sectionName));
+      profileGrid.appendChild(profileItem("Roll Number", student.rollNumber));
+      profileGrid.appendChild(profileItem("Academic Year", student.academicYear));
+      profile.card.appendChild(profileGrid);
+      area.appendChild(profile.card);
+
+      // --- Result hint (only when a result is published) ---
+      if (data.resultAvailable) {
+        const term = data.latestPublishedTerm;
+        const termName = term && typeof term === "object" ? term.name : term;
+        const hint = banner(
+          `Your result${termName ? ` for ${termName}` : ""} is available. ` +
+          "Open the Result Card page to see it and download the PDF.", "success");
+        const link = el("a", "View Result Card", "button-link");
+        link.href = "/student/result.html";
+        hint.appendChild(link);
+        area.appendChild(hint);
+      }
+
+      // --- Attendance summary ---
+      const att = sectionCard("attendance-heading", "Attendance This Month");
+      const present = Number(attendance.presentDays) || 0;
+      const working = Number(attendance.workingDaysInMonth) || 0;
+      const marked = Number(attendance.markedDays) || 0;
+      const ringRow = el("div", null, "ring-row");
+      const ring = el("div", null, "progress-ring");
+      const ringValue = attendance.percentage === null ||
+        attendance.percentage === undefined
+        ? 0 : Math.max(0, Math.min(100, Number(attendance.percentage)));
+      ring.style.setProperty("--ring-value", String(ringValue));
+      ring.setAttribute("role", "img");
+      ring.setAttribute("aria-label",
+        `Attendance ${formatPercentage(attendance.percentage)}`);
+      ring.appendChild(el("div",
+        attendance.percentage === null || attendance.percentage === undefined
+          ? "-" : formatPercentage(attendance.percentage),
+        "progress-ring-inner"));
+      ringRow.appendChild(ring);
+      const ringText = el("div");
+      ringRow.appendChild(ringText);
+      att.card.appendChild(ringRow);
+      const stat = el("p", null, "stat-line");
+      stat.appendChild(el("span", `${present}`, "stat-strong"));
+      stat.appendChild(document.createTextNode(
+        ` days present this month out of ${working} working days.`));
+      ringText.appendChild(stat);
+      if (attendance.percentage === null || attendance.percentage === undefined) {
+        ringText.appendChild(el("p", "No attendance marked yet this month.", "muted"));
+      } else {
+        ringText.appendChild(el("p",
+          `Attendance percentage: ${formatPercentage(attendance.percentage)} ` +
+          `of ${marked} marked day${marked === 1 ? "" : "s"} ` +
+          `(${present} present, ${Number(attendance.absentDays) || 0} absent).`));
+      }
+      const attActions = el("div", null, "row-actions");
+      const attLink = el("a", "View Attendance Calendar", "button-link button-link--secondary");
+      attLink.href = "/student/attendance.html";
+      attActions.appendChild(attLink);
+      att.card.appendChild(attActions);
+      area.appendChild(att.card);
+
+      // --- Subjects ---
+      const subjectCount = Number(data.subjectCount ?? subjects.length) || 0;
+      const subj = sectionCard("subjects-heading", `My Subjects (${subjectCount})`);
+      if (!subjects.length) {
+        subj.card.appendChild(el("p",
+          "No subjects are assigned to your class yet.", "empty-state"));
+      } else {
+        const chips = el("ul", null, "subject-chips");
+        subjects.forEach((subject) => {
+          const chip = el("li", null, "subject-chip");
+          chip.appendChild(document.createTextNode(subject.name || "-"));
+          chips.appendChild(chip);
+        });
+        subj.card.appendChild(chips);
+      }
+      const timetableActions = el("div", null, "row-actions");
+      const timetableLink = el("a", "View Timetable", "button-link");
+      timetableLink.href = "/student/timetable.html";
+      timetableActions.appendChild(timetableLink);
+      subj.card.appendChild(timetableActions);
+      area.appendChild(subj.card);
+
+      // --- Upcoming quizzes ---
+      const quizSection = sectionCard("quizzes-heading", "Upcoming Quizzes");
+      if (!quizzes.length) {
+        quizSection.card.appendChild(el("p",
+          "No upcoming quizzes scheduled.", "empty-state"));
+      } else {
+        const list = el("ul", null, "quiz-list");
+        quizzes.forEach((quiz) => {
+          const item = el("li", null, "quiz-item");
+          const title = el("p", null, "quiz-title");
+          title.appendChild(el("span", quiz.subjectName || "Quiz"));
+          title.appendChild(badge(formatDate(quiz.quizDate), "info"));
+          item.appendChild(title);
+          const detail = [];
+          if (quiz.topic) detail.push(`Topic: ${quiz.topic}`);
+          if (quiz.totalMarks !== null && quiz.totalMarks !== undefined) {
+            detail.push(`Total marks: ${quiz.totalMarks}`);
+          }
+          if (detail.length) item.appendChild(el("p", detail.join(" · "), "quiz-detail"));
+          list.appendChild(item);
+        });
+        quizSection.card.appendChild(list);
+      }
+      area.appendChild(quizSection.card);
+
+      // --- Fee status ---
+      const feeSection = sectionCard("fee-heading", "Fee Status");
+      feeSection.head.appendChild(badge(fee.status || "No Fee Record",
+        feeStatusKind(fee.status)));
+      if (fee.status === "No Fee Record" || !fee.status) {
+        feeSection.card.appendChild(el("p",
+          "No fee record yet. When the school adds your monthly fee, " +
+          "its status and voucher will appear here.", "empty-state"));
+      } else {
+        if (fee.monthLabel) {
+          feeSection.card.appendChild(el("p", `Fee for ${fee.monthLabel}`, "section-note"));
+        }
+        const amounts = el("dl", null, "amount-list");
+        const amountRow = (label, value, extraClass) => {
+          const row = el("div", null, `amount-row${extraClass ? ` ${extraClass}` : ""}`);
+          row.appendChild(el("dt", label));
+          row.appendChild(el("dd", value));
+          return row;
+        };
+        amounts.appendChild(amountRow("Total Fee", formatRs(fee.amount)));
+        if (fee.status === "Partially Paid" || fee.status === "Paid") {
+          amounts.appendChild(amountRow("Amount Paid", formatRs(fee.paid)));
+        }
+        amounts.appendChild(amountRow("Remaining",
+          fee.status === "Paid" ? formatRs(0) : formatRs(fee.remaining),
+          "amount-row--remaining"));
+        if (fee.dueDate) {
+          amounts.appendChild(amountRow("Due Date", formatDate(fee.dueDate)));
+        }
+        feeSection.card.appendChild(amounts);
+
+        const actions = el("div", null, "row-actions");
+        if (feeNeedsVoucher(fee.status)) {
+          const voucher = el("button", "Download Voucher", "button-accent");
+          voucher.type = "button";
+          voucher.addEventListener("click", () => {
+            downloadFeeVoucherPdf(student, fee, (message) => showError(message));
+          });
+          actions.appendChild(voucher);
+        }
+        const feesLink = el("a", "View All Fees", "button-link button-link--secondary");
+        feesLink.href = "/student/fees.html";
+        actions.appendChild(feesLink);
+        feeSection.card.appendChild(actions);
+      }
+      area.appendChild(feeSection.card);
+    }
+
+    async function loadHome() {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading your home page...", "state"));
+      try {
+        const data = await api("/api/student/home");
+        renderHome(data);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load your home page: ${error.message}`,
+          () => loadHome()));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initStudentPage("Student Home", "home");
+        if (!user) return;
+        await loadHome();
+      } catch (error) {
+        showStudentPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

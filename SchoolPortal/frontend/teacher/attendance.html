@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Class Attendance - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- Desktop: left sidebar with every navigation item -->
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="shell-main">
+      <!-- Mobile: top navbar with hamburger menu -->
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Class Attendance</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="attendance-controls-heading">
+          <h2 id="attendance-controls-heading">Mark Class Attendance</h2>
+          <p class="section-note">
+            Only the class teacher can mark a class's attendance. Every
+            student starts as <strong>A</strong> (Absent); tap the square
+            to change it to <strong>P</strong> (Present). If the day was
+            a holiday (for example 25 December), use
+            <strong>Mark as Holiday</strong> instead of P/A.
+          </p>
+
+          <div class="toolbar">
+            <!-- Filled by renderClassSelector: a dropdown only when
+                 there is more than one markable class, otherwise the
+                 class label as plain text. -->
+            <div id="class-selector-slot">
+              <div class="field class-field">
+                <span class="field-label">Class</span>
+                <p class="class-static">Loading your classes...</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="attendance-date">Date</label>
+              <input type="date" id="attendance-date"
+                     aria-describedby="attendance-date-hint attendance-date-error">
+              <p class="field-hint" id="attendance-date-hint">Today or an earlier date.</p>
+              <p class="field-error" id="attendance-date-error"></p>
+            </div>
+            <button type="button" class="toolbar-action" id="open-sheet" disabled>
+              Open Attendance Sheet
+            </button>
+          </div>
+          <div id="controls-message"></div>
+        </section>
+
+        <section class="card" id="sheet-section" aria-labelledby="sheet-heading" aria-busy="true">
+          <h2 id="sheet-heading">Attendance Sheet</h2>
+          <div id="sheet-area">
+            <p class="state" role="status">Loading...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    const dateInput = document.getElementById("attendance-date");
+    const openButton = document.getElementById("open-sheet");
+    const sheetSection = document.getElementById("sheet-section");
+    const sheetArea = document.getElementById("sheet-area");
+    const sheetHeading = document.getElementById("sheet-heading");
+
+    // Page state. `marks` is what is on screen now; `savedMarks` is
+    // the snapshot the sheet loaded with (or last submitted), so
+    // unsaved changes are marks that differ from the snapshot.
+    let classSelector = null;      // handle from renderClassSelector
+    let markableClasses = [];      // classes this teacher can mark
+    let selectedClassId = null;    // class chosen in the controls
+    let selectedDate = pakistanToday();
+    let sheet = null;              // last /api/teacher/attendance reply
+    let students = [];             // students on the open sheet
+    let marks = new Map();         // studentId -> "P" | "A"
+    let savedMarks = new Map();
+    let loadingSheet = false;
+
+    function isDirty() {
+      if (!sheet || sheetBlocked()) return false;
+      for (const [studentId, status] of marks) {
+        if (savedMarks.get(studentId) !== status) return true;
+      }
+      return false;
+    }
+
+    function sheetBlocked() {
+      return Boolean(sheet && (sheet.isWeekend || sheet.isFuture || sheet.isHoliday));
+    }
+
+    // Ask before throwing away unsaved P/A changes. Returns true
+    // when it is safe to continue (nothing unsaved, or confirmed).
+    async function confirmDiscardIfDirty(actionText) {
+      if (!isDirty()) return true;
+      return confirmDialog({
+        title: "Discard unsaved changes?",
+        message: `You have unsaved attendance changes. ${actionText} ` +
+          "will discard them. Continue?",
+        confirmLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+        danger: true,
+      });
+    }
+
+    function currentCounts() {
+      return attendanceCounts(students.map((student) => marks.get(student.studentId)));
+    }
+
+    function updateCountsBar() {
+      const bar = document.getElementById("counts-bar");
+      if (!bar) return;
+      const counts = currentCounts();
+      bar.textContent = "";
+      bar.appendChild(el("span", `P Present: ${counts.present}`, "count-present"));
+      bar.appendChild(el("span", `A Absent: ${counts.absent}`, "count-absent"));
+      bar.appendChild(el("span", `Total: ${counts.total}`));
+      if (isDirty()) bar.appendChild(badge("Unsaved changes", "warning"));
+    }
+
+    function paintToggle(button, student) {
+      const status = marks.get(student.studentId);
+      const present = status === "P";
+      button.textContent = status;
+      button.className = `attendance-toggle attendance-toggle--${present ? "present" : "absent"}`;
+      button.setAttribute("aria-pressed", String(present));
+      button.setAttribute("aria-label",
+        `Mark ${student.name} ${present ? "absent" : "present"}`);
+      const word = button.parentElement.querySelector(".attendance-status-word");
+      if (word) word.textContent = present ? "Present" : "Absent";
+    }
+
+    function setAllMarks(status) {
+      students.forEach((student) => marks.set(student.studentId, status));
+      sheetArea.querySelectorAll(".attendance-toggle").forEach((button) => {
+        const student = students.find(
+          (item) => String(item.studentId) === button.dataset.studentId);
+        if (student) paintToggle(button, student);
+      });
+      updateCountsBar();
+    }
+
+    function renderSheet() {
+      sheetArea.textContent = "";
+      const label = sheet.class ? classLabel(sheet.class) : "-";
+      sheetHeading.textContent =
+        `Attendance Sheet - ${label} - ${formatDateLong(sheet.date)}`;
+
+      if (sheetBlocked()) {
+        // Weekend / future date / holiday: clear banner, and no
+        // toggles or submit button at all.
+        let message;
+        if (sheet.isHoliday) {
+          message = sheet.holidayTitle
+            ? `H - Holiday: ${formatDate(sheet.date)} is a holiday ` +
+              `for ${label}: ${sheet.holidayTitle}. ` +
+              "No P/A attendance for this day."
+            : `H - Holiday: ${formatDate(sheet.date)} is a holiday ` +
+              `for ${label}. No P/A attendance for this day.`;
+        } else if (sheet.isWeekend) {
+          message = `${formatDateLong(sheet.date)} is a weekend. ` +
+            "Attendance cannot be marked on a weekend.";
+        } else {
+          message = `${formatDate(sheet.date)} is in the future. ` +
+            "Attendance can only be marked for today or an earlier date.";
+        }
+        sheetArea.appendChild(banner(message, "warning"));
+        return;
+      }
+
+      if (!students.length) {
+        sheetArea.appendChild(el("p",
+          `No students are enrolled in ${label} yet, so there is no ` +
+          "attendance to mark.", "empty-state"));
+        return;
+      }
+
+      sheetArea.appendChild(banner(
+        sheet.alreadyMarked
+          ? "Attendance is already marked for this date. Change any " +
+            "P/A square and press Update Attendance to save the correction."
+          : "Attendance is not marked yet for this date. Everyone " +
+            "starts as A (Absent) - tap a square to mark P (Present).",
+        sheet.alreadyMarked ? "info" : "warning"));
+
+      const countsBar = el("div", null, "counts-bar");
+      countsBar.id = "counts-bar";
+      countsBar.setAttribute("aria-live", "polite");
+      sheetArea.appendChild(countsBar);
+
+      const actions = el("div", null, "sheet-actions");
+      const allPresent = el("button", "Mark all present", "button-secondary");
+      allPresent.type = "button";
+      allPresent.addEventListener("click", () => setAllMarks("P"));
+      const allAbsent = el("button", "Mark all absent", "button-secondary");
+      allAbsent.type = "button";
+      allAbsent.addEventListener("click", () => setAllMarks("A"));
+      const markHoliday = el("button", "Mark as Holiday (H)",
+        "button-secondary");
+      markHoliday.type = "button";
+      markHoliday.addEventListener("click", openHolidayDialog);
+      actions.append(allPresent, allAbsent, markHoliday);
+      sheetArea.appendChild(actions);
+
+      const wrap = el("div", null, "teacher-table-wrap attendance-table-wrap table-wrap");
+      const table = document.createElement("table");
+      table.appendChild(el("caption",
+        `Students in ${label} on ${formatDate(sheet.date)}`));
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      ["Roll", "Student Name", "Status (P/A)"].forEach((text) => {
+        const th = el("th", text);
+        th.scope = "col";
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      students.forEach((student) => {
+        const row = document.createElement("tr");
+        row.appendChild(el("td", student.rollNumber ?? "-"));
+        row.appendChild(el("td", student.name || "-"));
+        const statusCell = document.createElement("td");
+        const statusWrap = el("div", null, "attendance-status");
+        const toggle = el("button", marks.get(student.studentId));
+        toggle.type = "button";
+        toggle.dataset.studentId = String(student.studentId);
+        statusWrap.appendChild(toggle);
+        statusWrap.appendChild(el("span", "", "attendance-status-word"));
+        toggle.addEventListener("click", () => {
+          marks.set(student.studentId,
+            toggleStatus(marks.get(student.studentId)));
+          paintToggle(toggle, student);
+          updateCountsBar();
+        });
+        statusCell.appendChild(statusWrap);
+        row.appendChild(statusCell);
+        tbody.appendChild(row);
+        paintToggle(toggle, student);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      sheetArea.appendChild(wrap);
+
+      const submitRow = el("div", null, "sheet-submit");
+      const submit = el("button",
+        sheet.alreadyMarked ? "Update Attendance" : "Submit Attendance");
+      submit.type = "button";
+      submit.id = "submit-attendance";
+      submit.addEventListener("click", () => submitAttendance(submit));
+      submitRow.appendChild(submit);
+      submitRow.appendChild(el("p",
+        "Check the P/A counts above before submitting.", "muted"));
+      sheetArea.appendChild(submitRow);
+
+      updateCountsBar();
+    }
+
+    // Off day? Mark the whole day H (Holiday) for this class
+    // instead of marking every student P or A.
+    function openHolidayDialog() {
+      if (!sheet) return;
+      const label = sheet.class ? classLabel(sheet.class) : "-";
+      const dialog = document.createElement("dialog");
+      dialog.className = "admin-dialog";
+      dialog.innerHTML =
+        '<div class="dialog-body"><h2>Mark as Holiday</h2>' +
+        `<p class="section-note">${escapeHtml(formatDateLong(sheet.date))} ` +
+        `will be marked H (Holiday) for ${escapeHtml(label)}. ` +
+        "No student will be marked P or A for this day.</p>" +
+        '<form novalidate><div class="field">' +
+        '<label>Holiday title <span class="required-mark">*</span></label>' +
+        '<input type="text" name="title" maxlength="150" ' +
+        'placeholder="For example: Quaid-e-Azam Day" required>' +
+        '<p class="field-error" hidden></p></div>' +
+        '<div class="dialog-actions">' +
+        '<button type="button" class="button-secondary" data-cancel>Cancel</button>' +
+        '<button type="submit">Mark Holiday</button></div></form></div>';
+      document.body.appendChild(dialog);
+      const form = dialog.querySelector("form");
+      const errorBox = dialog.querySelector(".field-error");
+      dialog.querySelector("[data-cancel]")
+        .addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => dialog.remove());
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const title = form.elements.title.value.trim();
+        if (!title) {
+          errorBox.textContent = "Enter the holiday title.";
+          errorBox.hidden = false;
+          return;
+        }
+        try {
+          const data = await api("/api/teacher/holidays", {
+            method: "POST",
+            body: {
+              classId: sheet.class && sheet.class.id
+                ? sheet.class.id : selectedClassId,
+              date: sheet.date || selectedDate,
+              title,
+            },
+          });
+          dialog.close();
+          showSuccess(data.message ||
+            `Holiday "${title}" marked for ${label}.`);
+          await loadSheet();
+        } catch (error) {
+          errorBox.textContent = error.message;
+          errorBox.hidden = false;
+        }
+      });
+      dialog.showModal();
+      form.elements.title.focus();
+    }
+
+    async function loadSheet() {
+      if (loadingSheet || !selectedClassId) return;
+      if (!selectedDate) {
+        setFieldError(dateInput,
+          document.getElementById("attendance-date-error"),
+          "Choose a date first.");
+        dateInput.focus();
+        return;
+      }
+      setFieldError(dateInput,
+        document.getElementById("attendance-date-error"), "");
+      loadingSheet = true;
+      openButton.disabled = true;
+      sheetSection.setAttribute("aria-busy", "true");
+      sheetHeading.textContent = "Attendance Sheet";
+      sheetArea.textContent = "";
+      sheetArea.appendChild(el("p", "Loading attendance sheet...", "state"));
+      try {
+        sheet = await api("/api/teacher/attendance" + buildQuery({
+          classId: selectedClassId,
+          date: selectedDate,
+        }));
+        students = Array.isArray(sheet.students) ? sheet.students : [];
+        marks = new Map();
+        students.forEach((student) => {
+          // Saved status when already marked; unmarked students
+          // start as A (Absent), shown as a red square.
+          marks.set(student.studentId,
+            student.status === "P" || student.status === "A"
+              ? student.status
+              : "A");
+        });
+        savedMarks = new Map(marks);
+        renderSheet();
+      } catch (error) {
+        sheet = null;
+        students = [];
+        marks = new Map();
+        savedMarks = new Map();
+        sheetArea.textContent = "";
+        sheetArea.appendChild(errorBox(
+          `Could not load the attendance sheet: ${error.message}`,
+          () => loadSheet()));
+      } finally {
+        loadingSheet = false;
+        openButton.disabled = !markableClasses.length;
+        sheetSection.setAttribute("aria-busy", "false");
+      }
+    }
+
+    async function submitAttendance(submitButton) {
+      if (!sheet || sheetBlocked() || !students.length) return;
+      const counts = currentCounts();
+      const label = sheet.class ? classLabel(sheet.class) : "-";
+      const confirmed = await confirmDialog({
+        title: sheet.alreadyMarked ? "Update attendance?" : "Submit attendance?",
+        message: `${label} on ${formatDateLong(sheet.date)}: ` +
+          `${counts.present} present (P), ${counts.absent} absent (A), ` +
+          `${counts.total} students in total.` +
+          (sheet.alreadyMarked
+            ? " This replaces the attendance already saved for this date."
+            : ""),
+        confirmLabel: sheet.alreadyMarked ? "Update Attendance" : "Submit Attendance",
+      });
+      if (!confirmed) return;
+
+      const originalText = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = "Saving...";
+      try {
+        const data = await api("/api/teacher/attendance", {
+          method: "POST",
+          body: {
+            // Post the sheet that is actually open, not whatever the
+            // controls happen to show right now.
+            classId: sheet.class && sheet.class.id ? sheet.class.id : selectedClassId,
+            date: sheet.date || selectedDate,
+            marks: students.map((student) => ({
+              studentId: student.studentId,
+              status: marks.get(student.studentId),
+            })),
+          },
+        });
+        sheet.alreadyMarked = true;
+        sheet.presentCount = data.presentCount;
+        sheet.absentCount = data.absentCount;
+        savedMarks = new Map(marks);
+        showSuccess(
+          `${data.message || "Attendance saved."} ${label}, ` +
+          `${formatDate(sheet.date)}: ${data.presentCount ?? counts.present} present, ` +
+          `${data.absentCount ?? counts.absent} absent, ` +
+          `${data.totalStudents ?? counts.total} students.`);
+        renderSheet(); // refresh banner + Update label, marks kept
+      } catch (error) {
+        showError(`Could not save attendance: ${error.message}`);
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+      }
+    }
+
+    // Changing class or date with unsaved edits asks first; saying
+    // no puts the control back to the sheet that is still open.
+    async function onClassChange(classId) {
+      if (classId === selectedClassId) return;
+      if (!(await confirmDiscardIfDirty("Changing the class"))) {
+        if (classSelector) classSelector.setValue(selectedClassId);
+        return;
+      }
+      selectedClassId = classId;
+      await loadSheet();
+    }
+
+    async function onDateChange() {
+      const nextDate = dateInput.value;
+      if (nextDate === selectedDate) return;
+      if (!(await confirmDiscardIfDirty("Changing the date"))) {
+        dateInput.value = selectedDate;
+        return;
+      }
+      selectedDate = nextDate;
+      await loadSheet();
+    }
+
+    async function initAttendance() {
+      const today = pakistanToday();
+      selectedDate = today;
+      dateInput.value = today;
+      dateInput.max = today;
+      dateInput.addEventListener("change", onDateChange);
+      openButton.addEventListener("click", async () => {
+        if (await confirmDiscardIfDirty("Reloading the sheet")) loadSheet();
+      });
+      window.addEventListener("beforeunload", (event) => {
+        if (isDirty()) event.preventDefault();
+      });
+
+      const data = await api("/api/teacher/classes");
+      const assigned = Array.isArray(data.classes) ? data.classes : [];
+      // Only class-teacher classes are markable, so the selector is
+      // built from the markable list and the dropdown rule uses its
+      // length: a teacher assigned to several classes but class
+      // teacher of only one sees that one class as plain text, with
+      // no dropdown - there is nothing to choose between.
+      markableClasses = assigned.filter((cls) => cls.isClassTeacher);
+      const messageArea = document.getElementById("controls-message");
+
+      if (!assigned.length) {
+        renderClassSelector(
+          document.getElementById("class-selector-slot"), [],
+          { emptyText: "No class assigned." });
+        messageArea.appendChild(banner(
+          "You are not assigned to any class yet, so there is no " +
+          "attendance for you to mark. Ask the Admin to assign you a class.",
+          "warning"));
+        dateInput.disabled = true;
+        sheetArea.textContent = "";
+        sheetArea.appendChild(el("p", "No attendance sheet to open.", "empty-state"));
+        sheetSection.setAttribute("aria-busy", "false");
+        return;
+      }
+
+      if (!markableClasses.length) {
+        renderClassSelector(
+          document.getElementById("class-selector-slot"), [],
+          { emptyText: "No class-teacher class." });
+        const labels = assigned.map((cls) => classLabel(cls)).join(", ");
+        messageArea.appendChild(banner(
+          `You are assigned to ${labels}, but you are not the class ` +
+          "teacher of any of them. Only the class teacher can mark a " +
+          "class's attendance, so there is no sheet for you to open here.",
+          "warning"));
+        dateInput.disabled = true;
+        sheetArea.textContent = "";
+        sheetArea.appendChild(el("p", "No attendance sheet to open.", "empty-state"));
+        sheetSection.setAttribute("aria-busy", "false");
+        return;
+      }
+
+      // Preselect the class named in ?classId= (from the home page
+      // Mark Attendance button) when it is one this teacher can mark.
+      const queryClassId = Number(
+        new URLSearchParams(window.location.search).get("classId"));
+      classSelector = renderClassSelector(
+        document.getElementById("class-selector-slot"),
+        markableClasses,
+        {
+          id: "attendance-class",
+          label: "Class",
+          selectedId: markableClasses.some((cls) => Number(cls.id) === queryClassId)
+            ? queryClassId
+            : undefined,
+          onChange: onClassChange,
+        });
+      selectedClassId = classSelector.getValue();
+      openButton.disabled = false;
+      await loadSheet(); // auto-load on first open
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Class Attendance", "attendance");
+        if (!user) return; // redirect to login / correct portal
+        await initAttendance();
+      } catch (error) {
+        sheetSection.setAttribute("aria-busy", "false");
+        sheetArea.textContent = "";
+        sheetArea.appendChild(errorBox(
+          `Could not load your classes: ${error.message}`,
+          () => window.location.reload()));
+        showError(error.message);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

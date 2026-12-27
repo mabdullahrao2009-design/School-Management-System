@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homework Diary - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Homework Diary</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="homework-form-heading">
+          <h2 id="homework-form-heading">Add Homework</h2>
+          <p class="section-note">
+            Add homework for the selected class. Students see it in
+            their homework diary with the due date.
+          </p>
+          <form id="homework-form" novalidate>
+            <div class="error-summary" id="homework-error-summary"
+                 tabindex="-1" role="alert" hidden></div>
+            <div class="toolbar">
+              <div id="class-selector-slot">
+                <div class="field class-field">
+                  <span class="field-label">Class</span>
+                  <p class="class-static">Loading your classes...</p>
+                </div>
+              </div>
+              <div class="field">
+                <label for="homework-subject-filter">Show subject</label>
+                <select id="homework-subject-filter"></select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="homework-subject">Subject <span class="required-mark" aria-hidden="true">*</span></label>
+                <select id="homework-subject" aria-describedby="homework-subject-error"></select>
+                <p class="field-error" id="homework-subject-error"></p>
+              </div>
+              <div class="field">
+                <label for="homework-due">Due date <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="date" id="homework-due" name="dueDate" required
+                       aria-describedby="homework-due-hint homework-due-error">
+                <p class="field-hint" id="homework-due-hint">Today or a later date.</p>
+                <p class="field-error" id="homework-due-error"></p>
+              </div>
+              <div class="field field--wide">
+                <label for="homework-description">Homework <span class="required-mark" aria-hidden="true">*</span></label>
+                <textarea id="homework-description" name="description" required maxlength="1000"
+                          placeholder="For example: Solve exercise 4.2, questions 1-10."
+                          aria-describedby="homework-description-error"></textarea>
+                <p class="field-error" id="homework-description-error"></p>
+              </div>
+            </div>
+            <div id="controls-message"></div>
+            <div class="form-actions">
+              <button type="submit" id="save-homework" disabled>Add Homework</button>
+              <button type="button" class="button-secondary" id="cancel-edit" hidden>Cancel editing</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="homework-list-heading">
+          <h2 id="homework-list-heading">Homework</h2>
+          <div class="teacher-table-wrap table-wrap" id="homework-table-wrap" aria-busy="true">
+            <table>
+              <caption id="homework-caption">Homework for the selected class</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Homework</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Assigned</th>
+                  <th scope="col">Due</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="homework-body">
+                <tr><td colspan="7"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    const subjectSelect = document.getElementById("homework-subject");
+    const subjectFilter = document.getElementById("homework-subject-filter");
+    const dueInput = document.getElementById("homework-due");
+    const descriptionInput = document.getElementById("homework-description");
+    const saveButton = document.getElementById("save-homework");
+    const cancelEditButton = document.getElementById("cancel-edit");
+    const tbody = document.getElementById("homework-body");
+    const tableWrap = document.getElementById("homework-table-wrap");
+    const errorSummary = document.getElementById("homework-error-summary");
+
+    let assignedClasses = [];
+    let homework = [];
+    let classSelector = null;
+    let editingItem = null;
+
+    const classId = () => (classSelector ? classSelector.getValue() : null);
+    const currentClass = () =>
+      assignedClasses.find((cls) => Number(cls.id) === classId()) || null;
+
+    function showFormError(message) {
+      errorSummary.hidden = false;
+      errorSummary.textContent = message;
+      errorSummary.focus();
+    }
+    function clearFormErrors() {
+      errorSummary.hidden = true;
+      errorSummary.textContent = "";
+      setFieldError(subjectSelect, document.getElementById("homework-subject-error"), "");
+      setFieldError(dueInput, document.getElementById("homework-due-error"), "");
+      setFieldError(descriptionInput, document.getElementById("homework-description-error"), "");
+    }
+
+    function updateSubjects(formSelected, filterSelected) {
+      const subjects = classSubjects(currentClass());
+      fillSelect(subjectSelect, subjects, {
+        selectedId: formSelected,
+        placeholder: subjects.length ? undefined : "No subjects taught in this class",
+        labelOf: subjectLabel,
+      });
+      fillSelect(subjectFilter, subjects, {
+        allLabel: "All subjects",
+        selectedId: filterSelected,
+        labelOf: subjectLabel,
+      });
+      subjectSelect.disabled = !subjects.length;
+      subjectFilter.disabled = !subjects.length;
+      saveButton.disabled = !assignedClasses.length || !subjects.length;
+    }
+
+    function isOverdue(item) {
+      if (typeof item.isOverdue === "boolean") return item.isOverdue;
+      return String(item.dueDate || "").slice(0, 10) < pakistanToday();
+    }
+
+    function renderHomework() {
+      const cls = currentClass();
+      document.getElementById("homework-caption").textContent =
+        `Homework${cls ? ` for ${classLabel(cls)}` : ""}, earliest due date first`;
+      if (!homework.length) {
+        tableStateRow(tbody, 7, "empty",
+          "No homework yet for this class and subject filter. Add some with the form above.");
+        return;
+      }
+      const sorted = [...homework].sort((a, b) =>
+        String(a.dueDate || "").localeCompare(String(b.dueDate || "")));
+      tbody.textContent = "";
+      sorted.forEach((item) => {
+        const overdue = isOverdue(item);
+        const row = document.createElement("tr");
+        if (overdue) row.className = "row--muted";
+        const descCell = el("td", item.description || "-", "preserve-lines");
+        row.appendChild(descCell);
+        row.appendChild(el("td", item.subjectName || "-"));
+        row.appendChild(el("td", item.classLabel || (cls ? classLabel(cls) : "-")));
+        row.appendChild(el("td", formatDate(item.assignedDate)));
+        row.appendChild(el("td", formatDate(item.dueDate)));
+        const statusCell = document.createElement("td");
+        statusCell.appendChild(overdue
+          ? badge("Overdue", "danger")
+          : badge("Open", "active"));
+        row.appendChild(statusCell);
+
+        const actionsCell = document.createElement("td");
+        if (item.isOwn) {
+          const wrap = el("div", null, "row-actions");
+          const edit = el("button", "Edit", "button-small button-secondary");
+          edit.type = "button";
+          edit.setAttribute("aria-label",
+            `Edit ${item.subjectName || ""} homework due ${formatDate(item.dueDate)}`);
+          edit.addEventListener("click", () => startEdit(item));
+          const remove = el("button", "Delete", "button-small button-danger");
+          remove.type = "button";
+          remove.setAttribute("aria-label",
+            `Delete ${item.subjectName || ""} homework due ${formatDate(item.dueDate)}`);
+          remove.addEventListener("click", () => deleteHomework(item, remove));
+          wrap.append(edit, remove);
+          actionsCell.appendChild(wrap);
+        } else {
+          actionsCell.appendChild(el("span", "By another teacher", "muted"));
+        }
+        row.appendChild(actionsCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    async function loadHomework() {
+      if (!classId()) return;
+      tableWrap.setAttribute("aria-busy", "true");
+      tableStateRow(tbody, 7, "loading", "Loading homework...");
+      try {
+        const data = await api("/api/teacher/homework" + buildQuery({
+          classId: classId(),
+          subjectId: subjectFilter.value || undefined,
+        }));
+        if (Array.isArray(data.classes) && data.classes.length) {
+          assignedClasses = data.classes;
+        }
+        homework = Array.isArray(data.homework) ? data.homework : [];
+        renderHomework();
+      } catch (error) {
+        tableStateRow(tbody, 7, "error",
+          `Could not load homework: ${error.message}`, () => loadHomework());
+        showError(error.message);
+      } finally {
+        tableWrap.setAttribute("aria-busy", "false");
+      }
+    }
+
+    function setMode(item) {
+      editingItem = item;
+      document.getElementById("homework-form-heading").textContent =
+        item ? "Edit Homework" : "Add Homework";
+      saveButton.textContent = item ? "Update Homework" : "Add Homework";
+      cancelEditButton.hidden = !item;
+    }
+    function resetForm() {
+      setMode(null);
+      descriptionInput.value = "";
+      dueInput.value = "";
+      clearFormErrors();
+    }
+    cancelEditButton.addEventListener("click", resetForm);
+
+    function renderClassPicker(selectedId) {
+      classSelector = renderClassSelector(
+        document.getElementById("class-selector-slot"), assignedClasses, {
+          id: "homework-class",
+          label: "Class",
+          selectedId,
+          emptyText: "No class assigned.",
+          onChange: async () => {
+            resetForm();
+            updateSubjects();
+            await loadHomework();
+          },
+        });
+    }
+
+    function startEdit(item) {
+      clearFormErrors();
+      if (Number(item.classId) !== classId()) renderClassPicker(item.classId);
+      updateSubjects(item.subjectId, subjectFilter.value || undefined);
+      descriptionInput.value = item.description || "";
+      dueInput.value = String(item.dueDate || "").slice(0, 10);
+      setMode(item);
+      document.getElementById("homework-form-heading").scrollIntoView({ block: "nearest" });
+      descriptionInput.focus();
+    }
+
+    async function deleteHomework(item, button) {
+      const confirmed = await confirmDialog({
+        title: "Delete this homework?",
+        message: `${item.subjectName || "Homework"} for ${item.classLabel || "the class"}, ` +
+          `due ${formatDateLong(item.dueDate)}, will be deleted. This cannot be undone.`,
+        confirmLabel: "Delete Homework",
+        danger: true,
+      });
+      if (!confirmed) return;
+      setButtonBusy(button, true, "Deleting...");
+      try {
+        const data = await api(`/api/teacher/homework/${encodeURIComponent(item.id)}`,
+          { method: "DELETE" });
+        showSuccess(data.message || "Homework deleted.");
+        if (editingItem && Number(editingItem.id) === Number(item.id)) resetForm();
+        await loadHomework();
+      } catch (error) {
+        setButtonBusy(button, false);
+        showError(`Could not delete the homework: ${error.message}`);
+      }
+    }
+
+    document.getElementById("homework-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearFormErrors();
+      const subjectId = subjectSelect.value ? Number(subjectSelect.value) : null;
+      const description = descriptionInput.value.trim();
+      const dueDate = dueInput.value;
+      let valid = true;
+      if (!classId()) {
+        showFormError("You need an assigned class before you can add homework.");
+        return;
+      }
+      if (!subjectId) {
+        setFieldError(subjectSelect, document.getElementById("homework-subject-error"),
+          "Select a subject.");
+        valid = false;
+      }
+      if (!description) {
+        setFieldError(descriptionInput, document.getElementById("homework-description-error"),
+          "Write the homework.");
+        valid = false;
+      }
+      if (!dueDate) {
+        setFieldError(dueInput, document.getElementById("homework-due-error"),
+          "Choose the due date.");
+        valid = false;
+      } else if (dueDate < pakistanToday() &&
+          !(editingItem && String(editingItem.dueDate).slice(0, 10) === dueDate)) {
+        setFieldError(dueInput, document.getElementById("homework-due-error"),
+          "Due date cannot be in the past.");
+        valid = false;
+      }
+      if (!valid) {
+        showFormError("Please fix the fields marked below and try again.");
+        return;
+      }
+
+      setButtonBusy(saveButton, true, "Saving...");
+      try {
+        if (editingItem) {
+          await api(`/api/teacher/homework/${encodeURIComponent(editingItem.id)}`, {
+            method: "PUT",
+            body: { classId: classId(), subjectId, description, dueDate },
+          });
+          showSuccess(`Homework updated for ${classLabel(currentClass())}.`);
+        } else {
+          await api("/api/teacher/homework", {
+            method: "POST",
+            body: { classId: classId(), subjectId, description, dueDate },
+          });
+          showSuccess(`Homework added for ${classLabel(currentClass())}, due ${formatDate(dueDate)}.`);
+        }
+        setButtonBusy(saveButton, false);
+        resetForm();
+        await loadHomework();
+      } catch (error) {
+        setButtonBusy(saveButton, false);
+        showFormError(error.message);
+        showError(error.message);
+      }
+    });
+
+    subjectFilter.addEventListener("change", loadHomework);
+
+    async function initHomework() {
+      dueInput.min = pakistanToday();
+      const data = await api("/api/teacher/homework");
+      assignedClasses = Array.isArray(data.classes) ? data.classes : [];
+      renderClassPicker();
+      updateSubjects();
+
+      if (!assignedClasses.length) {
+        document.getElementById("controls-message").appendChild(banner(
+          "You are not assigned to any class yet, so you cannot add homework. " +
+          "Ask the Admin to assign you a class.", "warning"));
+        descriptionInput.disabled = true;
+        dueInput.disabled = true;
+        saveButton.disabled = true;
+        tableStateRow(tbody, 7, "empty", "No homework to show.");
+        tableWrap.setAttribute("aria-busy", "false");
+        return;
+      }
+      await loadHomework();
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Homework Diary", "homework");
+        if (!user) return;
+        await initHomework();
+      } catch (error) {
+        tableWrap.setAttribute("aria-busy", "false");
+        tableStateRow(tbody, 7, "error",
+          `Could not load homework: ${error.message}`,
+          () => window.location.reload());
+        showError(error.message);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

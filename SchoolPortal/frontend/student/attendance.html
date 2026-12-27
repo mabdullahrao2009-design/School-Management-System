@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Attendance</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Student portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="attendance-heading">
+          <div class="section-head"><h2 id="attendance-heading">Monthly Attendance</h2></div>
+          <p class="section-note">
+            Columns run Monday to Sunday. P means Present, A means
+            Absent and H means Holiday - the letter is always shown,
+            not just the colour.
+          </p>
+          <div class="calendar-nav">
+            <button type="button" class="button-secondary" id="prev-month"
+                    aria-label="Previous month">Previous</button>
+            <h2 id="month-title">Loading...</h2>
+            <button type="button" class="button-secondary" id="next-month"
+                    aria-label="Next month">Next</button>
+          </div>
+          <div id="attendance-area" aria-busy="true">
+            <p class="state" role="status">Loading your attendance...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/student.js"></script>
+  <script>
+    const area = document.getElementById("attendance-area");
+    const monthHeading = document.getElementById("month-title");
+    const prevButton = document.getElementById("prev-month");
+    const nextButton = document.getElementById("next-month");
+
+    // Current month being viewed; set from the first API response
+    // (the server decides "this month" in Pakistan time).
+    let viewYear = null;
+    let viewMonth = null;
+
+    const STATUS_WORDS = {
+      P: "Present", A: "Absent", H: "Holiday",
+      WEEKEND: "Weekend", FUTURE: "Future day", UNMARKED: "Not marked yet",
+    };
+    const MARK_CLASSES = {
+      P: "calendar-mark calendar-mark--present",
+      A: "calendar-mark calendar-mark--absent",
+      H: "calendar-mark calendar-mark--holiday",
+    };
+
+    function renderAttendance(data) {
+      area.textContent = "";
+      viewYear = Number(data.year);
+      viewMonth = Number(data.month);
+      monthHeading.textContent = monthTitle(viewYear, viewMonth);
+      const days = Array.isArray(data.days) ? data.days : [];
+      const totals = data.totals || {};
+      const weeks = buildCalendarWeeks(viewYear, viewMonth, days);
+
+      if (!weeks.length) {
+        area.appendChild(el("p",
+          "No attendance data for this month.", "empty-state"));
+        return;
+      }
+
+      const wrap = el("div", null, "calendar-wrap");
+      const table = el("table", null, "calendar-table");
+      table.appendChild(el("caption",
+        `Attendance calendar for ${monthTitle(viewYear, viewMonth)}`));
+      const thead = el("thead");
+      const headRow = el("tr");
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((day, index) => {
+        const th = el("th", day);
+        th.scope = "col";
+        th.setAttribute("aria-label",
+          ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][index]);
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = el("tbody");
+      weeks.forEach((week) => {
+        const row = el("tr");
+        week.forEach((day) => {
+          if (!day) {
+            row.appendChild(el("td", null, "calendar-blank"));
+            return;
+          }
+          const status = String(day.status || "UNMARKED");
+          const cell = el("td", null,
+            `calendar-day calendar-day--${status.toLowerCase()}` +
+            (data.today && day.date === data.today ? " calendar-day--today" : ""));
+          const word = day.label || STATUS_WORDS[status] || status;
+          const ariaText = `${formatDateLong(day.date)}: ${word}` +
+            (day.holidayTitle ? ` - ${day.holidayTitle}` : "") +
+            (data.today && day.date === data.today ? " (today)" : "");
+          cell.setAttribute("aria-label", ariaText);
+          if (day.holidayTitle) cell.title = day.holidayTitle;
+          cell.appendChild(el("span", day.day, "calendar-day-number"));
+          if (MARK_CLASSES[status]) {
+            // Letter inside the coloured circle: meaning is never
+            // carried by colour alone.
+            const mark = el("span", status, MARK_CLASSES[status]);
+            mark.setAttribute("aria-hidden", "true");
+            cell.appendChild(mark);
+          }
+          row.appendChild(cell);
+        });
+        tbody.appendChild(row);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      area.appendChild(wrap);
+
+      const legend = el("ul", null, "calendar-legend");
+      [["P", "Present"], ["A", "Absent"], ["H", "Holiday"]].forEach(([letter, word]) => {
+        const item = el("li");
+        const mark = el("span", letter, MARK_CLASSES[letter]);
+        mark.setAttribute("aria-hidden", "true");
+        item.appendChild(mark);
+        item.appendChild(document.createTextNode(word));
+        legend.appendChild(item);
+      });
+      area.appendChild(legend);
+
+      const totalsBar = el("p", null, "totals-bar");
+      const addTotal = (text, className) => {
+        totalsBar.appendChild(el("span", text, className || ""));
+      };
+      addTotal(`Present: ${Number(totals.present) || 0}`, "count-present");
+      addTotal(`Absent: ${Number(totals.absent) || 0}`, "count-absent");
+      addTotal(`Holidays: ${Number(totals.holidays) || 0}`, "count-holiday");
+      addTotal(`Working days: ${Number(totals.workingDays) || 0}`);
+      addTotal(`Marked: ${Number(totals.marked) || 0}`);
+      addTotal(totals.percentage === null || totals.percentage === undefined
+        ? "Percentage: no attendance marked yet"
+        : `Percentage: ${formatPercentage(totals.percentage)}`);
+      area.appendChild(totalsBar);
+    }
+
+    async function loadAttendance(year, month) {
+      area.setAttribute("aria-busy", "true");
+      prevButton.disabled = true;
+      nextButton.disabled = true;
+      area.textContent = "";
+      area.appendChild(el("p", "Loading your attendance...", "state"));
+      try {
+        const data = await api("/api/student/attendance" + buildQuery({ year, month }));
+        renderAttendance(data);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load your attendance: ${error.message}`,
+          () => loadAttendance(year, month)));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+        prevButton.disabled = false;
+        nextButton.disabled = false;
+      }
+    }
+
+    prevButton.addEventListener("click", () => {
+      if (viewYear === null) return;
+      const target = shiftMonth(viewYear, viewMonth, -1);
+      loadAttendance(target.year, target.month);
+    });
+    nextButton.addEventListener("click", () => {
+      if (viewYear === null) return;
+      const target = shiftMonth(viewYear, viewMonth, 1);
+      loadAttendance(target.year, target.month);
+    });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initStudentPage("Attendance", "attendance");
+        if (!user) return;
+        await loadAttendance();
+      } catch (error) {
+        showStudentPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

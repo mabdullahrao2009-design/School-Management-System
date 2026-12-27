@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fees - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Fees</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="fees-section" aria-labelledby="fees-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="fees-heading">Monthly Fees</h2>
+            <button type="button" class="add-button" id="create-fee">Create Fee</button>
+          </div>
+          <p class="section-note">
+            Create a fee for one student or for a whole class, record
+            update fee status (Cash/Online + payment date), and download a voucher while a
+            fee is Unpaid or Partially Paid.
+          </p>
+
+          <div class="stat-grid" aria-label="Fee summary for the current filter">
+            <section class="card stat-card" aria-labelledby="sum-billed-label">
+              <p class="stat-label" id="sum-billed-label">Total Billed</p>
+              <p class="stat-value" id="sum-billed">-</p>
+              <p class="stat-detail" id="sum-count">Fees in this filter</p>
+            </section>
+            <section class="card stat-card" aria-labelledby="sum-collected-label">
+              <p class="stat-label" id="sum-collected-label">Collected</p>
+              <p class="stat-value" id="sum-collected">-</p>
+              <p class="stat-detail">Payments received</p>
+            </section>
+            <section class="card stat-card stat-card--accent" aria-labelledby="sum-outstanding-label">
+              <p class="stat-label" id="sum-outstanding-label">Outstanding</p>
+              <p class="stat-value" id="sum-outstanding">-</p>
+              <p class="stat-detail">Still to collect</p>
+            </section>
+          </div>
+
+          <div class="toolbar">
+            <div class="field">
+              <label for="fee-search">Search fees</label>
+              <input type="search" id="fee-search" autocomplete="off"
+                     aria-describedby="fee-search-hint">
+              <p class="field-hint" id="fee-search-hint">Student name or registration number.</p>
+            </div>
+            <div class="field">
+              <label for="fee-class-filter">Class</label>
+              <select id="fee-class-filter"><option value="">All classes</option></select>
+            </div>
+            <div class="field">
+              <label for="fee-month-filter">Month</label>
+              <select id="fee-month-filter"></select>
+            </div>
+            <div class="field">
+              <label for="fee-year-filter">Year</label>
+              <select id="fee-year-filter"></select>
+            </div>
+            <div class="field">
+              <label for="fee-status-filter">Status</label>
+              <select id="fee-status-filter">
+                <option value="">All statuses</option>
+                <option value="Unpaid">Unpaid</option>
+                <option value="Partially Paid">Partially Paid</option>
+                <option value="Paid">Paid</option>
+              </select>
+            </div>
+            <div class="field field--check">
+              <label class="check-field" for="fee-unpaid-only">
+                <input type="checkbox" id="fee-unpaid-only">
+                <span>Unpaid / partial only</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Fee records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Student</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Month</th>
+                  <th scope="col" class="num">Amount</th>
+                  <th scope="col" class="num">Paid</th>
+                  <th scope="col" class="num">Remaining</th>
+                  <th scope="col">Due Date</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fees-body">
+                <tr><td colspan="9"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="fees-pagination" aria-label="Fees pages"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="create-dialog" aria-labelledby="create-dialog-title">
+    <div class="dialog-body">
+      <h2 id="create-dialog-title">Create Fee</h2>
+      <form id="create-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <fieldset class="radio-group">
+          <legend>Create for</legend>
+          <div class="radio-options">
+            <label class="radio-option" for="mode-single">
+              <input type="radio" id="mode-single" name="mode" value="single" checked>
+              <span>Single student</span>
+            </label>
+            <label class="radio-option" for="mode-bulk">
+              <input type="radio" id="mode-bulk" name="mode" value="bulk">
+              <span>Whole class</span>
+            </label>
+          </div>
+        </fieldset>
+        <div id="single-fields">
+          <div class="field">
+            <label for="create-student-search">Search student</label>
+            <input type="search" id="create-student-search" autocomplete="off"
+                   aria-describedby="create-student-hint">
+            <p class="field-hint" id="create-student-hint">Type a name or registration number, then pick the student below.</p>
+          </div>
+          <div class="field">
+            <label for="create-student">Student <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="create-student" name="studentId" aria-describedby="create-form-studentId-error">
+              <option value="">Loading students...</option>
+            </select>
+            <p class="field-error" id="create-form-studentId-error" data-error-for="studentId"></p>
+          </div>
+        </div>
+        <div id="bulk-fields" hidden>
+          <div class="field">
+            <label for="create-class">Class <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="create-class" name="classId" aria-describedby="create-class-hint create-form-classId-error">
+              <option value="">Select a class</option>
+            </select>
+            <p class="field-hint" id="create-class-hint">One fee is created for every active student in the class. Students who already have a fee for this month are skipped and listed.</p>
+            <p class="field-error" id="create-form-classId-error" data-error-for="classId"></p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="create-month">Fee month <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="create-month" name="feeMonth"></select>
+            <p class="field-error" data-error-for="feeMonth"></p>
+          </div>
+          <div class="field">
+            <label for="create-year">Fee year <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="create-year" name="feeYear"></select>
+            <p class="field-error" data-error-for="feeYear"></p>
+          </div>
+          <div class="field">
+            <label for="create-amount">Amount (Rs.) <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="number" id="create-amount" name="amount" min="1" step="any"
+                   inputmode="decimal" aria-describedby="create-form-amount-error">
+            <p class="field-error" id="create-form-amount-error" data-error-for="amount"></p>
+          </div>
+          <div class="field">
+            <label for="create-due">Due date <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="date" id="create-due" name="dueDate" aria-describedby="create-form-dueDate-error">
+            <p class="field-error" id="create-form-dueDate-error" data-error-for="dueDate"></p>
+          </div>
+        </div>
+        <div id="create-result" aria-live="polite"></div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit" id="create-submit">Create Fee</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="payment-dialog" aria-labelledby="payment-dialog-title">
+    <div class="dialog-body">
+      <h2 id="payment-dialog-title">Update Fee Status</h2>
+      <p class="section-note" id="payment-detail"></p>
+      <form id="payment-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="payment-amount">Amount received (Rs.) <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="number" id="payment-amount" name="amountPaid" min="1" step="any"
+                   inputmode="decimal" aria-describedby="payment-remaining-hint payment-form-amountPaid-error">
+            <p class="field-hint" id="payment-remaining-hint"></p>
+            <p class="field-error" id="payment-form-amountPaid-error" data-error-for="amountPaid"></p>
+          </div>
+          <div class="field">
+            <label for="payment-date">Payment date <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="date" id="payment-date" name="paidOn" aria-describedby="payment-form-paidOn-error">
+            <p class="field-error" id="payment-form-paidOn-error" data-error-for="paidOn"></p>
+          </div>
+          <div class="field">
+            <label for="payment-method">Paid by <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="payment-method" name="method">
+              <option value="Cash">Cash</option>
+              <option value="Online">Online</option>
+            </select>
+            <p class="field-error" data-error-for="method"></p>
+          </div>
+          <div class="field">
+            <label for="payment-note">Note</label>
+            <input type="text" id="payment-note" name="note" maxlength="200" autocomplete="off">
+            <p class="field-error" data-error-for="note"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit">Update Fee Status</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="edit-dialog" aria-labelledby="edit-dialog-title">
+    <div class="dialog-body">
+      <h2 id="edit-dialog-title">Edit Fee</h2>
+      <p class="section-note" id="edit-detail"></p>
+      <form id="edit-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="edit-amount">Amount (Rs.) <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="number" id="edit-amount" name="amount" min="1" step="any"
+                   inputmode="decimal" aria-describedby="edit-form-amount-error">
+            <p class="field-error" id="edit-form-amount-error" data-error-for="amount"></p>
+          </div>
+          <div class="field">
+            <label for="edit-due">Due date <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="date" id="edit-due" name="dueDate" aria-describedby="edit-form-dueDate-error">
+            <p class="field-error" id="edit-form-dueDate-error" data-error-for="dueDate"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit">Save Fee</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="history-dialog" aria-labelledby="history-dialog-title">
+    <div class="dialog-body">
+      <h2 id="history-dialog-title">Payment History</h2>
+      <div id="history-area" aria-busy="true">
+        <p class="state" role="status">Loading fee status history...</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="button-secondary" data-close>Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <!-- Local PDF libraries (no CDN): used for fee vouchers. -->
+  <script src="../assets/vendor/jspdf.umd.min.js"></script>
+  <script src="../assets/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script>
+    const section = document.getElementById("fees-section");
+    const filters = { classId: "", month: "", year: "", status: "", unpaidOnly: false };
+    let payingFee = null;
+    let editingFee = null;
+
+    function updateSummary(summary) {
+      const data = summary || {};
+      document.getElementById("sum-billed").textContent = formatRupees(data.totalBilled);
+      document.getElementById("sum-collected").textContent = formatRupees(data.totalCollected);
+      document.getElementById("sum-outstanding").textContent = formatRupees(data.totalOutstanding);
+      document.getElementById("sum-count").textContent =
+        `${data.count ?? 0} fee${Number(data.count) === 1 ? "" : "s"} in this filter`;
+    }
+
+    function downloadVoucher(fee) {
+      // The voucher helper expects a student object; the fee item
+      // carries the name, registration number and class.
+      downloadFeeVoucherPdf({
+        fullName: fee.studentName,
+        fatherName: fee.fatherName,
+        registrationNumber: fee.registrationNumber,
+        classLabel: fee.classLabel,
+        rollNumber: fee.rollNumber,
+      }, fee, (message) => showError(message));
+    }
+
+    function renderRow(fee) {
+      const row = document.createElement("tr");
+      const studentCell = document.createElement("td");
+      studentCell.appendChild(el("span", fee.studentName || "-"));
+      if (fee.registrationNumber) {
+        studentCell.appendChild(el("span", fee.registrationNumber, "cell-sub"));
+      }
+      row.appendChild(studentCell);
+      row.appendChild(el("td", fee.classLabel || "-"));
+      row.appendChild(el("td", fee.monthLabel || monthLabel(fee.feeMonth, fee.feeYear)));
+      row.appendChild(el("td", formatRupees(fee.amount), "num"));
+      row.appendChild(el("td", formatRupees(fee.paid), "num"));
+      row.appendChild(el("td", formatRupees(fee.remaining), "num"));
+      row.appendChild(el("td", formatDate(fee.dueDate)));
+      const statusCell = document.createElement("td");
+      statusCell.appendChild(feeStatusBadge(fee.status));
+      row.appendChild(statusCell);
+
+      const buttons = [];
+      if (Number(fee.remaining) > 0) {
+        buttons.push(actionButton("Pay",
+          `Update fee status for ${fee.studentName}, ${fee.monthLabel || ""}`,
+          () => openPayment(fee)));
+      }
+      buttons.push(actionButton("History",
+        `Fee status history for ${fee.studentName}, ${fee.monthLabel || ""}`,
+        () => openHistory(fee), "button-secondary"));
+      if (feeNeedsVoucher(fee.status)) {
+        buttons.push(actionButton("Voucher",
+          `Download fee voucher for ${fee.studentName}, ${fee.monthLabel || ""}`,
+          () => downloadVoucher(fee), "button-secondary"));
+      }
+      buttons.push(actionButton("Edit",
+        `Edit fee for ${fee.studentName}, ${fee.monthLabel || ""}`,
+        () => openEdit(fee), "button-secondary"));
+      buttons.push(actionButton("Delete",
+        `Delete fee for ${fee.studentName}, ${fee.monthLabel || ""}`,
+        () => deleteFee(fee), "button-danger"));
+      row.appendChild(actionsCell(buttons));
+      return row;
+    }
+
+    const controller = createListController({
+      section,
+      tbody: document.getElementById("fees-body"),
+      pagination: document.getElementById("fees-pagination"),
+      colCount: 9,
+      emptyMessage: "No fees match this filter. Create a fee to get started.",
+      fetchPage: async (state) => {
+        const params = {
+          search: state.search,
+          classId: filters.classId,
+          month: filters.month,
+          year: filters.year,
+          page: state.page,
+          pageSize: state.pageSize,
+        };
+        const path = filters.unpaidOnly
+          ? "/api/admin/fees/unpaid"
+          : "/api/admin/fees";
+        if (!filters.unpaidOnly) params.status = filters.status;
+        const data = await api(path + buildQuery(params));
+        updateSummary(data.summary);
+        return data;
+      },
+      renderRow,
+    });
+
+    async function deleteFee(fee) {
+      const confirmed = await confirmDialog({
+        title: "Delete this fee?",
+        message: `The ${fee.monthLabel || ""} fee of ${formatRupees(fee.amount)} for ` +
+          `${fee.studentName} (${fee.classLabel || "-"}) will be permanently deleted. ` +
+          "This cannot be undone.",
+        confirmLabel: "Delete Fee",
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        const data = await api(`/api/admin/fees/${encodeURIComponent(fee.id)}`,
+          { method: "DELETE" });
+        showSuccess(data.message || "Fee deleted.");
+        await controller.refresh();
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    // ----- Create fee -----
+    const createDialog = document.getElementById("create-dialog");
+    const createForm = document.getElementById("create-form");
+    const studentSelect = document.getElementById("create-student");
+
+    function createMode() {
+      return createForm.elements.mode.value;
+    }
+
+    function syncCreateMode() {
+      const bulk = createMode() === "bulk";
+      document.getElementById("single-fields").hidden = bulk;
+      document.getElementById("bulk-fields").hidden = !bulk;
+      document.getElementById("create-submit").textContent =
+        bulk ? "Create Fees for Class" : "Create Fee";
+    }
+    createForm.querySelectorAll('input[name="mode"]').forEach((radio) => {
+      radio.addEventListener("change", syncCreateMode);
+    });
+
+    async function loadStudentChoices(search) {
+      try {
+        const data = await api("/api/admin/students" + buildQuery({
+          search: search || "", page: 1, pageSize: 100,
+        }));
+        const items = data.items || [];
+        fillSelect(studentSelect, items.map((item) => ({
+          value: item.id,
+          label: `${item.fullName}${item.className ? ` - ${item.className}` : ""}` +
+            `${item.registrationNumber ? ` (${item.registrationNumber})` : ""}`,
+        })), {
+          placeholder: items.length ? "Select a student" : "No students found",
+        });
+      } catch (error) {
+        fillSelect(studentSelect, [], { placeholder: "Could not load students" });
+        showError(`Could not load students: ${error.message}`);
+      }
+    }
+    const studentSearch = document.getElementById("create-student-search");
+    studentSearch.addEventListener(
+      "input", debounce((event) => loadStudentChoices(event.target.value.trim()), 300));
+    // Enter in the search box must not submit the create form.
+    studentSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") event.preventDefault();
+    });
+
+    function showBulkResult(data) {
+      const area = document.getElementById("create-result");
+      area.textContent = "";
+      const box = banner(
+        data.message ||
+          `Created ${data.created ?? 0} fee(s), skipped ${data.skipped ?? 0}.`,
+        "success");
+      const skipped = Array.isArray(data.skippedStudents) ? data.skippedStudents : [];
+      if (skipped.length) {
+        box.appendChild(el("p", "Skipped students:"));
+        const list = el("ul", null, "warning-list");
+        skipped.forEach((item) => {
+          list.appendChild(el("li",
+            `${item.studentName || "Student"}` +
+            `${item.registrationNumber ? ` (${item.registrationNumber})` : ""}` +
+            `${item.reason ? ` - ${item.reason}` : ""}`));
+        });
+        box.appendChild(list);
+      }
+      area.appendChild(box);
+    }
+
+    setupFormDialog({
+      dialog: createDialog,
+      form: createForm,
+      onSubmit: async (form) => {
+        const values = formValues(form,
+          ["studentId", "classId", "feeMonth", "feeYear", "amount", "dueDate"]);
+        const bulk = createMode() === "bulk";
+        const errors = {};
+        if (bulk && !values.classId) errors.classId = "Select a class.";
+        if (!bulk && !values.studentId) errors.studentId = "Select a student.";
+        const amount = Number(values.amount);
+        if (!values.amount || !Number.isFinite(amount) || amount <= 0) {
+          errors.amount = "Enter an amount greater than 0.";
+        }
+        if (!values.dueDate) errors.dueDate = "Select a due date.";
+        if (Object.keys(errors).length) {
+          showFormErrors(form, errors);
+          return;
+        }
+        clearFormErrors(form);
+        document.getElementById("create-result").textContent = "";
+
+        const common = {
+          feeMonth: Number(values.feeMonth),
+          feeYear: Number(values.feeYear),
+          amount,
+          dueDate: values.dueDate,
+        };
+        if (bulk) {
+          const classSelect = document.getElementById("create-class");
+          const className = classSelect.options[classSelect.selectedIndex].textContent;
+          const confirmed = await confirmDialog({
+            title: "Create fees for the whole class?",
+            message: `A fee of ${formatRupees(amount)} for ` +
+              `${monthLabel(common.feeMonth, common.feeYear)} (due ${formatDate(values.dueDate)}) ` +
+              `will be created for every active student in ${className}. ` +
+              "Students who already have this month's fee are skipped.",
+            confirmLabel: "Create Fees",
+          });
+          if (!confirmed) return;
+          const data = await api("/api/admin/fees", {
+            method: "POST",
+            body: { classId: Number(values.classId), ...common },
+          });
+          showBulkResult(data);
+          showSuccess(data.message ||
+            `Created ${data.created ?? 0} fee(s), skipped ${data.skipped ?? 0}.`);
+          await controller.refresh();
+          return; // keep the dialog open so skipped names stay visible
+        }
+        const data = await api("/api/admin/fees", {
+          method: "POST",
+          body: { studentId: Number(values.studentId), ...common },
+        });
+        closeDialog(createDialog);
+        showSuccess(data.message || "Fee created.");
+        await controller.refresh();
+      },
+    });
+
+    document.getElementById("create-fee").addEventListener("click", async () => {
+      clearFormErrors(createForm);
+      document.getElementById("create-result").textContent = "";
+      const now = currentPakistanMonthYear();
+      fillMonthSelect(document.getElementById("create-month"), { selected: now.month });
+      fillYearSelect(document.getElementById("create-year"), { selected: now.year });
+      syncCreateMode();
+      openDialog(createDialog, "#mode-single");
+      await loadStudentChoices("");
+    });
+
+    // ----- Record payment -----
+    const paymentDialog = document.getElementById("payment-dialog");
+    const paymentForm = document.getElementById("payment-form");
+
+    function updatePaymentStatusPreview() {
+      if (!payingFee) return;
+      const amount = Number(paymentForm.elements.amountPaid.value) || 0;
+      const status = amount >= Number(payingFee.remaining)
+        ? "Paid" : "Partially Paid";
+      document.getElementById("payment-remaining-hint").textContent =
+        `Remaining: ${formatRupees(payingFee.remaining)}. ` +
+        `After this update the status will be: ${status}.`;
+    }
+
+    function openPayment(fee) {
+      payingFee = fee;
+      clearFormErrors(paymentForm);
+      paymentForm.reset();
+      document.getElementById("payment-detail").textContent =
+        `${fee.studentName} (${fee.classLabel || "-"}) - ${fee.monthLabel || ""}: ` +
+        `${formatRupees(fee.paid)} paid of ${formatRupees(fee.amount)}.`;
+      document.getElementById("payment-remaining-hint").textContent =
+        `Remaining: ${formatRupees(fee.remaining)}. The payment cannot be more than this.`;
+      paymentForm.elements.paidOn.value = pakistanToday();
+      paymentForm.elements.amountPaid.value = fee.remaining;
+      updatePaymentStatusPreview();
+      paymentForm.elements.amountPaid.oninput = updatePaymentStatusPreview;
+      openDialog(paymentDialog, "#payment-amount");
+    }
+
+    setupFormDialog({
+      dialog: paymentDialog,
+      form: paymentForm,
+      onSubmit: async (form) => {
+        const values = formValues(form, ["amountPaid", "paidOn", "method", "note"]);
+        const errors = {};
+        const amountPaid = Number(values.amountPaid);
+        if (!values.amountPaid || !Number.isFinite(amountPaid) || amountPaid <= 0) {
+          errors.amountPaid = "Enter an amount greater than 0.";
+        } else if (payingFee && amountPaid > Number(payingFee.remaining)) {
+          errors.amountPaid =
+            `Payment cannot be more than the remaining ${formatRupees(payingFee.remaining)}.`;
+        }
+        if (!values.paidOn) errors.paidOn = "Select the payment date.";
+        if (Object.keys(errors).length) {
+          showFormErrors(form, errors);
+          return;
+        }
+        clearFormErrors(form);
+        const data = await api(
+          `/api/admin/fees/${encodeURIComponent(payingFee.id)}/payments`, {
+            method: "POST",
+            body: {
+              amountPaid,
+              paidOn: values.paidOn,
+              method: values.method,
+              note: values.note || null,
+            },
+          });
+        closeDialog(paymentDialog);
+        showSuccess(data.message || "Fee status updated.");
+        await controller.refresh();
+      },
+    });
+
+    // ----- Edit fee -----
+    const editDialog = document.getElementById("edit-dialog");
+    const editForm = document.getElementById("edit-form");
+
+    function openEdit(fee) {
+      editingFee = fee;
+      clearFormErrors(editForm);
+      document.getElementById("edit-detail").textContent =
+        `${fee.studentName} (${fee.classLabel || "-"}) - ${fee.monthLabel || ""}: ` +
+        `${formatRupees(fee.paid)} already paid. The amount cannot be set ` +
+        "below what has been paid.";
+      editForm.elements.amount.value = fee.amount;
+      editForm.elements.dueDate.value = String(fee.dueDate || "").slice(0, 10);
+      openDialog(editDialog, "#edit-amount");
+    }
+
+    setupFormDialog({
+      dialog: editDialog,
+      form: editForm,
+      onSubmit: async (form) => {
+        const values = formValues(form, ["amount", "dueDate"]);
+        const errors = {};
+        const amount = Number(values.amount);
+        if (!values.amount || !Number.isFinite(amount) || amount <= 0) {
+          errors.amount = "Enter an amount greater than 0.";
+        }
+        if (!values.dueDate) errors.dueDate = "Select a due date.";
+        if (Object.keys(errors).length) {
+          showFormErrors(form, errors);
+          return;
+        }
+        clearFormErrors(form);
+        // A server 409 (for example amount below payments already
+        // received) is shown in the form summary by setupFormDialog.
+        const data = await api(`/api/admin/fees/${encodeURIComponent(editingFee.id)}`, {
+          method: "PUT",
+          body: { amount, dueDate: values.dueDate },
+        });
+        closeDialog(editDialog);
+        showSuccess(data.message || "Fee updated.");
+        await controller.refresh();
+      },
+    });
+
+    // ----- Payment history -----
+    const historyDialog = document.getElementById("history-dialog");
+    const historyArea = document.getElementById("history-area");
+
+    async function openHistory(fee) {
+      historyArea.textContent = "";
+      historyArea.appendChild(el("p", "Loading fee status history...", "state"));
+      historyArea.setAttribute("aria-busy", "true");
+      openDialog(historyDialog);
+      try {
+        const data = await api(`/api/admin/fees/${encodeURIComponent(fee.id)}`);
+        const detail = data.fee || fee;
+        const payments = Array.isArray(detail.payments) ? detail.payments : [];
+        historyArea.textContent = "";
+        const lines = el("dl", null, "detail-list");
+        const line = (label, value) => {
+          const wrap = document.createElement("div");
+          wrap.appendChild(el("dt", label));
+          wrap.appendChild(el("dd", value));
+          lines.appendChild(wrap);
+        };
+        line("Student", `${detail.studentName || "-"} (${detail.classLabel || "-"})`);
+        line("Month", detail.monthLabel || monthLabel(detail.feeMonth, detail.feeYear));
+        line("Amount", formatRupees(detail.amount));
+        line("Paid", formatRupees(detail.paid));
+        line("Remaining", formatRupees(detail.remaining));
+        line("Due date", formatDate(detail.dueDate));
+        line("Status", detail.status || "-");
+        historyArea.appendChild(lines);
+
+        if (!payments.length) {
+          historyArea.appendChild(el("p", "No payments recorded yet.", "empty-state"));
+        } else {
+          const wrap = el("div", null, "admin-table-wrap table-wrap");
+          const table = document.createElement("table");
+          table.appendChild(el("caption", "Payments received"));
+          const thead = document.createElement("thead");
+          const headRow = document.createElement("tr");
+          ["Amount", "Paid On", "Method", "Received By", "Note"].forEach((text) => {
+            const th = el("th", text);
+            th.scope = "col";
+            headRow.appendChild(th);
+          });
+          thead.appendChild(headRow);
+          table.appendChild(thead);
+          const tbody = document.createElement("tbody");
+          payments.forEach((payment) => {
+            const row = document.createElement("tr");
+            row.appendChild(el("td", formatRupees(payment.amountPaid), "num"));
+            row.appendChild(el("td", formatDate(payment.paidOn)));
+            row.appendChild(el("td", payment.method || "-"));
+            row.appendChild(el("td", payment.receivedByName || "-"));
+            row.appendChild(el("td", payment.note || "-"));
+            tbody.appendChild(row);
+          });
+          table.appendChild(tbody);
+          wrap.appendChild(table);
+          historyArea.appendChild(wrap);
+        }
+
+        if (feeNeedsVoucher(detail.status)) {
+          const actions = el("div", null, "form-actions");
+          const voucher = el("button", "Download Voucher", "button-accent");
+          voucher.type = "button";
+          voucher.addEventListener("click", () => downloadVoucher(detail));
+          actions.appendChild(voucher);
+          historyArea.appendChild(actions);
+        }
+      } catch (error) {
+        historyArea.textContent = "";
+        historyArea.appendChild(errorBox(
+          `Could not load payment history: ${error.message}`,
+          () => openHistory(fee)));
+      } finally {
+        historyArea.setAttribute("aria-busy", "false");
+      }
+    }
+    historyDialog.querySelectorAll("[data-close]").forEach((button) => {
+      button.addEventListener("click", () => closeDialog(historyDialog));
+    });
+
+    // ----- Filters -----
+    wireSearch(document.getElementById("fee-search"), controller);
+    document.getElementById("fee-class-filter").addEventListener("change", (event) => {
+      filters.classId = event.target.value;
+      controller.resetAndLoad();
+    });
+    document.getElementById("fee-month-filter").addEventListener("change", (event) => {
+      filters.month = event.target.value;
+      controller.resetAndLoad();
+    });
+    document.getElementById("fee-year-filter").addEventListener("change", (event) => {
+      filters.year = event.target.value;
+      controller.resetAndLoad();
+    });
+    document.getElementById("fee-status-filter").addEventListener("change", (event) => {
+      filters.status = event.target.value;
+      controller.resetAndLoad();
+    });
+    document.getElementById("fee-unpaid-only").addEventListener("change", (event) => {
+      filters.unpaidOnly = event.target.checked;
+      // The unpaid endpoint has no status filter; disable it so the
+      // screen never promises a filter that is not applied.
+      document.getElementById("fee-status-filter").disabled = filters.unpaidOnly;
+      controller.resetAndLoad();
+    });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Fees", "fees");
+        if (!user) return;
+        fillMonthSelect(document.getElementById("fee-month-filter"),
+          { allLabel: "All months" });
+        fillYearSelect(document.getElementById("fee-year-filter"),
+          { allLabel: "All years" });
+        try {
+          await loadClassOptions(document.getElementById("fee-class-filter"),
+            { placeholder: "All classes" });
+          await loadClassOptions(document.getElementById("create-class"),
+            { placeholder: "Select a class" });
+        } catch (error) {
+          showError(`Could not load classes: ${error.message}`);
+        }
+        await controller.load();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

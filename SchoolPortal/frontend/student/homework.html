@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homework Diary - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Homework Diary</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Student portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="homework-heading">
+          <div class="section-head"><h2 id="homework-heading">Homework Diary</h2></div>
+          <form class="toolbar" id="homework-filters">
+            <div class="field">
+              <label for="due-date-filter">Due Date</label>
+              <input type="date" id="due-date-filter" name="date">
+            </div>
+            <div class="field">
+              <label for="subject-filter">Subject</label>
+              <select id="subject-filter" name="subjectId">
+                <option value="">All subjects</option>
+              </select>
+            </div>
+            <button type="submit" class="toolbar-action">Apply Filters</button>
+            <button type="button" class="button-secondary toolbar-action"
+                    id="clear-filters">Clear</button>
+          </form>
+          <div id="homework-area" aria-busy="true">
+            <p class="state" role="status">Loading homework...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/student.js"></script>
+  <script>
+    const area = document.getElementById("homework-area");
+    const dateFilter = document.getElementById("due-date-filter");
+    const subjectFilter = document.getElementById("subject-filter");
+
+    function fillSubjects(subjects) {
+      const selected = subjectFilter.value;
+      subjectFilter.textContent = "";
+      const all = el("option", "All subjects");
+      all.value = "";
+      subjectFilter.appendChild(all);
+      (Array.isArray(subjects) ? subjects : []).forEach((subject) => {
+        const option = el("option",
+          subject.name);
+        option.value = String(subject.id);
+        subjectFilter.appendChild(option);
+      });
+      subjectFilter.value = [...subjectFilter.options].some((o) => o.value === selected)
+        ? selected : "";
+    }
+
+    function renderHomework(data) {
+      area.textContent = "";
+      fillSubjects(data.subjects);
+      const homework = Array.isArray(data.homework) ? data.homework : [];
+      if (!homework.length) {
+        const filtered = dateFilter.value || subjectFilter.value;
+        area.appendChild(el("p",
+          filtered
+            ? "No homework matches these filters. Try clearing them."
+            : "No homework assigned yet. New homework from your teachers will appear here.",
+          "empty-state"));
+        return;
+      }
+      const list = el("ul", null, "homework-list");
+      homework.forEach((item) => {
+        const card = el("li", null, "homework-item");
+        const head = el("p", null, "homework-head");
+        head.appendChild(el("span", item.subjectName || "Homework", "homework-subject"));
+        if (item.isOverdue) head.appendChild(badge("Overdue", "danger"));
+        else if (item.isUpcoming) head.appendChild(badge("Upcoming", "info"));
+        card.appendChild(head);
+        card.appendChild(el("p", item.description || "-", "preserve-lines"));
+        const meta = [];
+        if (item.teacherName) meta.push(`By ${item.teacherName}`);
+        meta.push(`Assigned: ${formatDate(item.assignedDate)}`);
+        meta.push(`Due: ${formatDateLong(item.dueDate)}`);
+        card.appendChild(el("p", meta.join(" · "), "homework-meta"));
+        list.appendChild(card);
+      });
+      area.appendChild(list);
+    }
+
+    async function loadHomework() {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading homework...", "state"));
+      try {
+        const data = await api("/api/student/homework" + buildQuery({
+          date: dateFilter.value || undefined,
+          subjectId: subjectFilter.value || undefined,
+        }));
+        renderHomework(data);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load homework: ${error.message}`,
+          () => loadHomework()));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    document.getElementById("homework-filters").addEventListener("submit", (event) => {
+      event.preventDefault();
+      loadHomework();
+    });
+    document.getElementById("clear-filters").addEventListener("click", () => {
+      dateFilter.value = "";
+      subjectFilter.value = "";
+      loadHomework();
+    });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initStudentPage("Homework Diary", "homework");
+        if (!user) return;
+        await loadHomework();
+      } catch (error) {
+        showStudentPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

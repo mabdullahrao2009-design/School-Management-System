@@ -1,0 +1,58 @@
+/* Design system: professional educational navy + teal + amber.
+   Every color, spacing and font value used by the portal comes
+   from here. Green / red / light orange are status colors only. */
+
+/* Plus Jakarta Sans, stored locally (no internet needed). */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../assets/fonts/PlusJakartaSans.ttf") format("truetype");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../assets/fonts/PlusJakartaSans-Italic.ttf") format("truetype");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --color-plum: #0f2b46;            /* sidebar + mobile navbar */
+  --color-on-plum: #f4f8fb;         /* cream text on plum */
+  --color-primary: #0e7c7b;         /* buttons + active items */
+  --color-on-primary: #ffffff;
+  --color-secondary: #0f2b46;
+  --color-accent: #f2b33d;
+  --color-highlight: #e3f2f1;       /* soft lavender highlight */
+  --color-background: #f4f7fa;      /* warm cream page */
+  --color-foreground: #142433;
+  --color-card: #ffffff;
+  --color-muted: #eef4f8;
+  --color-muted-foreground: #5b6b7b;
+  --color-border: #dce6ef;
+  --color-success: #2f9e6e;         /* status only */
+  --color-success-bg: #e2f3ea;
+  --color-danger: #d9534f;          /* status only */
+  --color-danger-bg: #fae7e6;
+  --color-warning: #8a5a12;         /* readable text on light orange */
+  --color-warning-bg: #ffd9a8;
+  --color-warning-border: #d99a4e;      /* status only */
+
+  --font-heading: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+  --font-body: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius: 16px;
+  --shadow-card: 0 8px 24px rgba(15, 43, 70, 0.08);
+  --sidebar-width: 276px;
+  --gradient-brand: linear-gradient(160deg, #0f2b46 0%, #123a5c 55%, #0e7c7b 130%);
+  --gradient-accent: linear-gradient(135deg, #0e7c7b, #0a5e6e);
+}

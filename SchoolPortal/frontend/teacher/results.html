@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Results</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="result-form-heading">
+          <h2 id="result-form-heading">Add Result</h2>
+          <p class="section-note">
+            Choose the class, subject and term, then pick a student.
+            Students whose result is already added are highlighted and
+            labelled <strong>Result added</strong> in the student list.
+            Editing a published result keeps it published.
+          </p>
+
+          <div class="toolbar">
+            <div id="class-selector-slot">
+              <div class="field class-field">
+                <span class="field-label">Class</span>
+                <p class="class-static">Loading your classes...</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="result-subject">Subject</label>
+              <select id="result-subject" aria-describedby="result-subject-error"></select>
+              <p class="field-error" id="result-subject-error"></p>
+            </div>
+            <div class="field">
+              <label for="result-term">Exam term</label>
+              <select id="result-term" aria-describedby="result-term-error"></select>
+              <p class="field-error" id="result-term-error"></p>
+            </div>
+          </div>
+          <div id="controls-message"></div>
+
+          <form id="result-form" novalidate>
+            <div class="error-summary" id="result-error-summary"
+                 tabindex="-1" role="alert" hidden></div>
+            <div class="field">
+              <span class="field-label" id="student-picker-label">
+                Student <span class="required-mark" aria-hidden="true">*</span>
+              </span>
+              <div class="student-picker">
+                <button type="button" class="student-picker-button" id="student-button"
+                        aria-haspopup="listbox" aria-expanded="false"
+                        aria-controls="student-listbox"
+                        aria-labelledby="student-picker-label student-button-text"
+                        aria-describedby="student-error">
+                  <span id="student-button-text">Select a student</span>
+                  <svg class="picker-caret" width="18" height="18" viewBox="0 0 24 24"
+                       fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6"></path>
+                  </svg>
+                </button>
+                <ul class="student-listbox" id="student-listbox" role="listbox"
+                    aria-labelledby="student-picker-label" hidden></ul>
+              </div>
+              <p class="field-hint">Use the arrow keys to move in the list, Enter to select, Escape to close.</p>
+              <p class="field-error" id="student-error"></p>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="total-marks">Total marks <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="number" id="total-marks" name="totalMarks" min="0" step="any"
+                       inputmode="decimal" aria-describedby="total-marks-error">
+                <p class="field-error" id="total-marks-error"></p>
+              </div>
+              <div class="field">
+                <label for="obtained-marks">Obtained marks <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="number" id="obtained-marks" name="obtainedMarks" min="0" step="any"
+                       inputmode="decimal" aria-describedby="obtained-marks-error">
+                <p class="field-error" id="obtained-marks-error"></p>
+              </div>
+              <div class="field">
+                <label for="quiz-marks">Quiz marks (optional)</label>
+                <input type="number" id="quiz-marks" name="quizMarks" min="0" step="any"
+                       inputmode="decimal" aria-describedby="quiz-marks-hint quiz-marks-error">
+                <p class="field-hint" id="quiz-marks-hint">Leave empty if there was no quiz.</p>
+                <p class="field-error" id="quiz-marks-error"></p>
+              </div>
+            </div>
+            <div id="mode-message"></div>
+            <div class="form-actions">
+              <button type="submit" id="save-result" disabled>Add Result</button>
+              <button type="button" class="button-secondary" id="cancel-edit" hidden>Cancel editing</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="results-list-heading">
+          <div class="section-head">
+            <h2 id="results-list-heading">Results</h2>
+            <div class="row-actions">
+              <button type="button" id="publish-results" disabled>Publish Results</button>
+              <button type="button" class="button-secondary" id="unpublish-results" disabled>Unpublish</button>
+            </div>
+          </div>
+          <p class="table-count" id="results-count" aria-live="polite"></p>
+          <div class="teacher-table-wrap table-wrap" id="results-table-wrap" aria-busy="true">
+            <table>
+              <caption id="results-caption">Student results</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Roll</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Obtained</th>
+                  <th scope="col">Quiz</th>
+                  <th scope="col">Percentage</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="results-body">
+                <tr><td colspan="7"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    const subjectSelect = document.getElementById("result-subject");
+    const termSelect = document.getElementById("result-term");
+    const studentButton = document.getElementById("student-button");
+    const studentButtonText = document.getElementById("student-button-text");
+    const studentListbox = document.getElementById("student-listbox");
+    const totalInput = document.getElementById("total-marks");
+    const obtainedInput = document.getElementById("obtained-marks");
+    const quizInput = document.getElementById("quiz-marks");
+    const saveButton = document.getElementById("save-result");
+    const cancelEditButton = document.getElementById("cancel-edit");
+    const publishButton = document.getElementById("publish-results");
+    const unpublishButton = document.getElementById("unpublish-results");
+    const tbody = document.getElementById("results-body");
+    const tableWrap = document.getElementById("results-table-wrap");
+    const errorSummary = document.getElementById("result-error-summary");
+    const modeMessage = document.getElementById("mode-message");
+
+    let classSelector = null;
+    let assignedClasses = [];
+    let terms = [];
+    let students = [];
+    let results = [];
+    let publishedCount = 0;
+    let totalCount = 0;
+    let selectedStudent = null;
+    let editingResultId = null;
+    let typeAhead = "";
+    let typeAheadTimer = null;
+
+    const classId = () => (classSelector ? classSelector.getValue() : null);
+    const subjectId = () => (subjectSelect.value ? Number(subjectSelect.value) : null);
+    const examTerm = () => termSelect.value || null;
+    const currentClass = () =>
+      assignedClasses.find((cls) => Number(cls.id) === classId()) || null;
+
+    function showFormError(message) {
+      errorSummary.hidden = false;
+      errorSummary.textContent = message;
+      errorSummary.focus();
+    }
+    function clearFormErrors() {
+      errorSummary.hidden = true;
+      errorSummary.textContent = "";
+      setFieldError(studentButton, document.getElementById("student-error"), "");
+      setFieldError(totalInput, document.getElementById("total-marks-error"), "");
+      setFieldError(obtainedInput, document.getElementById("obtained-marks-error"), "");
+      setFieldError(quizInput, document.getElementById("quiz-marks-error"), "");
+      setFieldError(subjectSelect, document.getElementById("result-subject-error"), "");
+      setFieldError(termSelect, document.getElementById("result-term-error"), "");
+    }
+
+    // ----- Custom student dropdown (button + listbox) -----
+    function studentOptionLabel(student) {
+      return `${student.rollNumber ?? "-"} - ${student.fullName || "-"}`;
+    }
+
+    function renderStudentOptions() {
+      studentListbox.textContent = "";
+      if (!students.length) {
+        const empty = el("li", "No students in this class yet.", "student-option");
+        empty.setAttribute("role", "option");
+        empty.setAttribute("aria-disabled", "true");
+        empty.setAttribute("aria-selected", "false");
+        studentListbox.appendChild(empty);
+        return;
+      }
+      students.forEach((student) => {
+        const added = Boolean(student.resultAdded || student.existsByOtherTeacher);
+        const option = el("li", null,
+          `student-option${added ? " student-option--added" : ""}`);
+        option.id = `student-option-${student.studentId}`;
+        option.setAttribute("role", "option");
+        option.tabIndex = -1;
+        option.dataset.studentId = String(student.studentId);
+        const isSelected = selectedStudent &&
+          Number(selectedStudent.studentId) === Number(student.studentId);
+        option.setAttribute("aria-selected", String(Boolean(isSelected)));
+        option.appendChild(el("span", String(student.rollNumber ?? "-"), "option-roll"));
+        option.appendChild(el("span", student.fullName || "-"));
+        if (student.existsByOtherTeacher) {
+          option.appendChild(badge("Result added by another teacher", "orange"));
+        } else if (student.resultAdded) {
+          option.appendChild(badge("Result added", "orange"));
+        }
+        option.addEventListener("click", () => {
+          selectStudent(student);
+          closeListbox(true);
+        });
+        studentListbox.appendChild(option);
+      });
+    }
+
+    function openListbox(focusSelected) {
+      renderStudentOptions();
+      studentListbox.hidden = false;
+      studentButton.setAttribute("aria-expanded", "true");
+      const options = [...studentListbox.querySelectorAll(".student-option[data-student-id]")];
+      if (!options.length) return;
+      const target = (focusSelected &&
+        options.find((o) => o.getAttribute("aria-selected") === "true")) || options[0];
+      target.focus();
+    }
+    function closeListbox(returnFocus) {
+      studentListbox.hidden = true;
+      studentButton.setAttribute("aria-expanded", "false");
+      if (returnFocus) studentButton.focus();
+    }
+    const listboxOpen = () => !studentListbox.hidden;
+
+    studentButton.addEventListener("click", () => {
+      if (listboxOpen()) closeListbox(false);
+      else openListbox(true);
+    });
+    studentButton.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        openListbox(true);
+      } else if (event.key === "Escape" && listboxOpen()) {
+        closeListbox(false);
+      }
+    });
+    studentListbox.addEventListener("keydown", (event) => {
+      const options = [...studentListbox.querySelectorAll(".student-option[data-student-id]")];
+      const index = options.indexOf(document.activeElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const next = event.key === "ArrowDown"
+          ? Math.min(options.length - 1, index + 1)
+          : Math.max(0, index - 1);
+        if (options[next]) options[next].focus();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        if (options[0]) options[0].focus();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        if (options.length) options[options.length - 1].focus();
+      } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        const student = students.find(
+          (item) => String(item.studentId) === document.activeElement.dataset.studentId);
+        if (student) selectStudent(student);
+        closeListbox(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeListbox(true);
+      } else if (event.key === "Tab") {
+        closeListbox(false);
+      } else if (event.key.length === 1) {
+        // Type-ahead by roll number or name.
+        typeAhead += event.key.toLowerCase();
+        clearTimeout(typeAheadTimer);
+        typeAheadTimer = setTimeout(() => { typeAhead = ""; }, 700);
+        const match = options.find((option) => {
+          const student = students.find(
+            (item) => String(item.studentId) === option.dataset.studentId);
+          return student && (String(student.rollNumber ?? "").toLowerCase().startsWith(typeAhead) ||
+            String(student.fullName || "").toLowerCase().startsWith(typeAhead));
+        });
+        if (match) match.focus();
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (listboxOpen() && !event.target.closest(".student-picker")) closeListbox(false);
+    });
+
+    // ----- Add / update mode -----
+    function setMode(result) {
+      editingResultId = result ? result.id : null;
+      document.getElementById("result-form-heading").textContent =
+        result ? "Edit Result" : "Add Result";
+      saveButton.textContent = result ? "Update Result" : "Add Result";
+      cancelEditButton.hidden = !result;
+      modeMessage.textContent = "";
+      if (result) {
+        modeMessage.appendChild(banner(
+          result.isPublished
+            ? "You are editing a published result. Saving keeps it published."
+            : "You are editing an existing result for this student.",
+          "info"));
+      }
+    }
+
+    function fillMarks(result) {
+      totalInput.value = result.totalMarks ?? "";
+      obtainedInput.value = result.obtainedMarks ?? "";
+      quizInput.value = result.quizMarks ?? "";
+    }
+
+    function selectStudent(student, existingOverride) {
+      selectedStudent = student;
+      studentButtonText.textContent = studentOptionLabel(student);
+      setFieldError(studentButton, document.getElementById("student-error"), "");
+      const existing = existingOverride || results.find(
+        (result) => Number(result.studentId) === Number(student.studentId)) ||
+        (student.resultId
+          ? results.find((result) => Number(result.id) === Number(student.resultId))
+          : null);
+      modeMessage.textContent = "";
+      if (existing && existing.isOwn === false && !existingOverride) {
+        // Another teacher's result: do not silently take it over.
+        // Submitting asks the 409 question before any edit.
+        setMode(null);
+        modeMessage.appendChild(banner(
+          "A result for this student was added by another teacher. " +
+          "If you submit, you will be asked whether you want to edit it.",
+          "warning"));
+        obtainedInput.value = "";
+        quizInput.value = "";
+      } else if (existing && !existingOverride) {
+        // Own result exists: stay in Add mode. Clicking Add Result
+        // asks "This result already exists. Do you want to edit it?"
+        setMode(null);
+        modeMessage.appendChild(banner(
+          "A result for this student already exists for this subject " +
+          "and term (highlighted in the student list).",
+          "warning"));
+        obtainedInput.value = "";
+        quizInput.value = "";
+      } else if (existing) {
+        fillMarks(existing);
+        setMode(existing);
+      } else {
+        setMode(null);
+        // Keep total marks for fast class entry; clear the rest so a
+        // previous student's marks are never saved by mistake.
+        obtainedInput.value = "";
+        quizInput.value = "";
+      }
+      renderStudentOptions();
+    }
+
+    function clearSelection() {
+      selectedStudent = null;
+      studentButtonText.textContent = "Select a student";
+      setMode(null);
+      obtainedInput.value = "";
+      quizInput.value = "";
+      renderStudentOptions();
+    }
+    cancelEditButton.addEventListener("click", clearSelection);
+
+    // ----- Loading -----
+    function updateSubjectsForClass(selected) {
+      const subjects = classSubjects(currentClass());
+      fillSelect(subjectSelect, subjects, {
+        selectedId: selected,
+        placeholder: subjects.length ? undefined : "No subjects taught in this class",
+        labelOf: subjectLabel,
+      });
+      subjectSelect.disabled = !subjects.length;
+      return subjects;
+    }
+
+    function renderResults() {
+      const cls = currentClass();
+      const subject = classSubjects(cls).find((item) => item.id === subjectId());
+      const term = terms.find((item) => item.name === examTerm());
+      document.getElementById("results-caption").textContent =
+        `Results${cls ? ` - ${classLabel(cls)}` : ""}` +
+        `${subject ? ` - ${subject.name}` : ""}${term ? ` - ${term.name}` : ""}`;
+      const unpublished = results.filter((result) => !result.isPublished).length;
+      document.getElementById("results-count").textContent = results.length
+        ? `${publishedCount} of ${totalCount || results.length} results published` +
+          (unpublished ? `, ${unpublished} still draft.` : ".")
+        : "";
+      publishButton.disabled = !unpublished;
+      unpublishButton.disabled = !publishedCount;
+
+      if (!results.length) {
+        tableStateRow(tbody, 7, "empty",
+          "No results added yet for this class, subject and term.");
+        return;
+      }
+      tbody.textContent = "";
+      [...results]
+        .sort((a, b) => String(a.rollNumber ?? "").localeCompare(
+          String(b.rollNumber ?? ""), undefined, { numeric: true }))
+        .forEach((result) => {
+          const row = document.createElement("tr");
+          row.appendChild(el("td", result.rollNumber ?? "-"));
+          row.appendChild(el("td", result.studentName || "-"));
+          row.appendChild(el("td", result.totalMarks ?? "-"));
+          row.appendChild(el("td", result.obtainedMarks ?? "-"));
+          row.appendChild(el("td", result.quizMarks ?? "-"));
+          const percent = Number(result.totalMarks) > 0
+            ? `${(Number(result.obtainedMarks) / Number(result.totalMarks) * 100).toFixed(1)}%`
+            : "-";
+          row.appendChild(el("td", percent));
+          const statusCell = document.createElement("td");
+          statusCell.appendChild(result.isPublished
+            ? badge("Published", "active")
+            : badge("Draft", "warning"));
+          row.appendChild(statusCell);
+          tbody.appendChild(row);
+        });
+    }
+
+    async function loadData(options) {
+      const opts = options || {};
+      if (!classId() || !examTerm()) {
+        students = []; results = []; publishedCount = 0; totalCount = 0;
+        renderStudentOptions();
+        tableStateRow(tbody, 7, "empty",
+          !examTerm()
+            ? "No exam term is available yet, so there are no results to show."
+            : "No class assigned, so there are no results to show.");
+        document.getElementById("results-count").textContent = "";
+        saveButton.disabled = true;
+        publishButton.disabled = true;
+        unpublishButton.disabled = true;
+        tableWrap.setAttribute("aria-busy", "false");
+        return;
+      }
+      tableWrap.setAttribute("aria-busy", "true");
+      tableStateRow(tbody, 7, "loading", "Loading results...");
+      try {
+        if (!subjectId()) {
+          // No subject ids came with /classes; ask the students
+          // endpoint which subjects this teacher teaches here.
+          const discovery = await api("/api/teacher/results/students" +
+            buildQuery({ classId: classId(), examTerm: examTerm() }));
+          const subjects = Array.isArray(discovery.subjects) ? discovery.subjects : [];
+          if (subjects.length) {
+            fillSelect(subjectSelect, subjects, { labelOf: subjectLabel });
+            subjectSelect.disabled = false;
+          }
+        }
+        if (!subjectId()) {
+          students = []; results = []; publishedCount = 0; totalCount = 0;
+          renderStudentOptions();
+          tableStateRow(tbody, 7, "empty",
+            "You do not teach any subject in this class, so there are no results to add.");
+          saveButton.disabled = true;
+          publishButton.disabled = true;
+          unpublishButton.disabled = true;
+          return;
+        }
+        const [studentData, resultData] = await Promise.all([
+          api("/api/teacher/results/students" + buildQuery({
+            classId: classId(), examTerm: examTerm(), subjectId: subjectId(),
+          })),
+          api("/api/teacher/results" + buildQuery({
+            classId: classId(), subjectId: subjectId(), examTerm: examTerm(),
+          })),
+        ]);
+        students = Array.isArray(studentData.students) ? studentData.students : [];
+        if (Array.isArray(studentData.subjects) && studentData.subjects.length &&
+            !classSubjects(currentClass()).length) {
+          fillSelect(subjectSelect, studentData.subjects, {
+            selectedId: subjectId(), labelOf: subjectLabel,
+          });
+        }
+        results = Array.isArray(resultData.results) ? resultData.results : [];
+        publishedCount = resultData.publishedCount ??
+          results.filter((result) => result.isPublished).length;
+        totalCount = resultData.totalCount ?? results.length;
+        saveButton.disabled = false;
+        renderStudentOptions();
+        renderResults();
+        if (opts.keepStudentId) {
+          const student = students.find(
+            (item) => Number(item.studentId) === Number(opts.keepStudentId));
+          if (student) selectStudent(student);
+          else clearSelection();
+        }
+      } catch (error) {
+        students = []; results = [];
+        renderStudentOptions();
+        tableStateRow(tbody, 7, "error",
+          `Could not load results: ${error.message}`, () => loadData(opts));
+        showError(error.message);
+      } finally {
+        tableWrap.setAttribute("aria-busy", "false");
+      }
+    }
+
+    async function onScopeChange() {
+      clearSelection();
+      clearFormErrors();
+      await loadData();
+    }
+
+    // ----- Save / publish -----
+    function readMarks() {
+      const total = totalInput.value === "" ? NaN : Number(totalInput.value);
+      const obtained = obtainedInput.value === "" ? NaN : Number(obtainedInput.value);
+      const quiz = quizInput.value === "" ? null : Number(quizInput.value);
+      let valid = true;
+      if (!selectedStudent) {
+        setFieldError(studentButton, document.getElementById("student-error"),
+          "Select a student.");
+        valid = false;
+      }
+      if (!subjectId()) {
+        setFieldError(subjectSelect, document.getElementById("result-subject-error"),
+          "Select a subject.");
+        valid = false;
+      }
+      if (!examTerm()) {
+        setFieldError(termSelect, document.getElementById("result-term-error"),
+          "Select an exam term.");
+        valid = false;
+      }
+      if (!Number.isFinite(total) || total <= 0) {
+        setFieldError(totalInput, document.getElementById("total-marks-error"),
+          "Total marks must be more than 0.");
+        valid = false;
+      }
+      if (!Number.isFinite(obtained) || obtained < 0) {
+        setFieldError(obtainedInput, document.getElementById("obtained-marks-error"),
+          "Obtained marks cannot be negative.");
+        valid = false;
+      } else if (Number.isFinite(total) && obtained > total) {
+        setFieldError(obtainedInput, document.getElementById("obtained-marks-error"),
+          "Obtained marks cannot be more than total marks.");
+        valid = false;
+      }
+      if (quiz !== null && (!Number.isFinite(quiz) || quiz < 0)) {
+        setFieldError(quizInput, document.getElementById("quiz-marks-error"),
+          "Quiz marks cannot be negative.");
+        valid = false;
+      }
+      return valid ? { totalMarks: total, obtainedMarks: obtained, quizMarks: quiz } : null;
+    }
+
+    document.getElementById("result-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearFormErrors();
+      const marks = readMarks();
+      if (!marks) {
+        showFormError("Please fix the fields marked below and try again.");
+        return;
+      }
+      const student = selectedStudent;
+      setButtonBusy(saveButton, true, "Saving...");
+      try {
+        if (editingResultId) {
+          await api(`/api/teacher/results/${encodeURIComponent(editingResultId)}`,
+            { method: "PUT", body: marks });
+          showSuccess(`Result updated for ${studentOptionLabel(student)}.`);
+        } else {
+          const existing = results.find((result) =>
+            Number(result.studentId) === Number(student.studentId));
+          if (existing) {
+            setButtonBusy(saveButton, false);
+            const edit = await confirmDialog({
+              title: "Result already exists",
+              message: "This result already exists. Do you want to edit it?",
+              confirmLabel: "Yes",
+              cancelLabel: "No",
+            });
+            if (edit) {
+              if (existing.isOwn === false) {
+                showFormError("This result was added by another teacher, " +
+                  "so only they can edit it.");
+              } else {
+                fillMarks(existing);
+                setMode(existing);
+                totalInput.focus();
+              }
+            }
+            return;
+          }
+          await api("/api/teacher/results", {
+            method: "POST",
+            body: {
+              studentId: student.studentId,
+              classId: classId(),
+              subjectId: subjectId(),
+              examTerm: examTerm(),
+              ...marks,
+            },
+          });
+          showSuccess(`Result added for ${studentOptionLabel(student)}.`);
+        }
+        setButtonBusy(saveButton, false);
+        await loadData({ keepStudentId: student.studentId });
+      } catch (error) {
+        setButtonBusy(saveButton, false);
+        const existing = error.data && error.data.existing;
+        if (error.status === 409 && existing) {
+          const edit = await confirmDialog({
+            title: "Result already exists",
+            message: "This result already exists. Do you want to edit it?",
+            confirmLabel: "Yes",
+            cancelLabel: "No",
+          });
+          if (edit) {
+            fillMarks(existing);
+            setMode(existing);
+            totalInput.focus();
+          }
+          // No: stay on the form with the typed marks untouched.
+          return;
+        }
+        // Input is preserved so the teacher can fix and resubmit.
+        showFormError(error.message);
+        showError(error.message);
+      }
+    });
+
+    async function publishAction(action) {
+      const unpublished = results.filter((result) => !result.isPublished).length;
+      const count = action === "publish" ? unpublished : publishedCount;
+      if (!count) return;
+      const confirmed = await confirmDialog({
+        title: action === "publish" ? "Publish results?" : "Unpublish results?",
+        message: action === "publish"
+          ? `${count} draft ${count === 1 ? "result" : "results"} will be published ` +
+            "and students will be able to see them."
+          : `${count} published ${count === 1 ? "result" : "results"} will go back ` +
+            "to draft and students will not see them.",
+        confirmLabel: action === "publish" ? "Publish" : "Unpublish",
+      });
+      if (!confirmed) return;
+      const button = action === "publish" ? publishButton : unpublishButton;
+      setButtonBusy(button, true, action === "publish" ? "Publishing..." : "Unpublishing...");
+      try {
+        const data = await api(`/api/teacher/results/${action}`, {
+          method: "POST",
+          body: { classId: classId(), subjectId: subjectId(), examTerm: examTerm() },
+        });
+        showSuccess(action === "publish"
+          ? `${data.publishedCount ?? count} results published.`
+          : "Results unpublished. They are drafts again.");
+        setButtonBusy(button, false);
+        await loadData({ keepStudentId: selectedStudent && selectedStudent.studentId });
+      } catch (error) {
+        setButtonBusy(button, false);
+        showError(`Could not ${action} results: ${error.message}`);
+      }
+    }
+    publishButton.addEventListener("click", () => publishAction("publish"));
+    unpublishButton.addEventListener("click", () => publishAction("unpublish"));
+
+    async function initResults() {
+      const [classData, termData] = await Promise.all([
+        api("/api/teacher/classes"),
+        api("/api/teacher/results/terms"),
+      ]);
+      assignedClasses = Array.isArray(classData.classes) ? classData.classes : [];
+      terms = Array.isArray(termData.terms) ? termData.terms : [];
+      // Exam term value is its name ("Mid Term" / "Final Term").
+      fillSelect(termSelect, terms.map((term) => ({ id: term.name, name: term.name })), {
+        placeholder: terms.length ? undefined : "No exam terms yet",
+        labelOf: (term) => String(term.name),
+      });
+      termSelect.disabled = !terms.length;
+
+      classSelector = renderClassSelector(
+        document.getElementById("class-selector-slot"), assignedClasses, {
+          id: "result-class",
+          label: "Class",
+          emptyText: "No class assigned.",
+          onChange: async () => { updateSubjectsForClass(); await onScopeChange(); },
+        });
+
+      const messageArea = document.getElementById("controls-message");
+      if (!assignedClasses.length) {
+        messageArea.appendChild(banner(
+          "You are not assigned to any class yet, so there are no results " +
+          "for you to add. Ask the Admin to assign you a class.", "warning"));
+        tableStateRow(tbody, 7, "empty", "No results to show.");
+        tableWrap.setAttribute("aria-busy", "false");
+        return;
+      }
+      if (!terms.length) {
+        messageArea.appendChild(banner(
+          "No exam terms are available, so results cannot be added yet.", "warning"));
+      }
+      subjectSelect.addEventListener("change", onScopeChange);
+      termSelect.addEventListener("change", onScopeChange);
+      updateSubjectsForClass();
+      await loadData();
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Results", "results");
+        if (!user) return;
+        await initResults();
+      } catch (error) {
+        tableWrap.setAttribute("aria-busy", "false");
+        tableStateRow(tbody, 7, "error",
+          `Could not load results: ${error.message}`,
+          () => window.location.reload());
+        showError(error.message);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

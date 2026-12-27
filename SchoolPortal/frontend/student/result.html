@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Result Card - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Result Card</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Student portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="result-heading">
+          <div class="section-head"><h2 id="result-heading">My Result</h2></div>
+          <div class="toolbar">
+            <div class="field">
+              <label for="term-select">Exam Term</label>
+              <select id="term-select" disabled>
+                <option value="">Loading terms...</option>
+              </select>
+            </div>
+          </div>
+          <div id="result-area" aria-busy="true">
+            <p class="state" role="status">Loading your result...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/student.js"></script>
+  <!-- Local PDF libraries (no CDN): used for the result card PDF. -->
+  <script src="../assets/vendor/jspdf.umd.min.js"></script>
+  <script src="../assets/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script>
+    const area = document.getElementById("result-area");
+    const termSelect = document.getElementById("term-select");
+    let currentData = null;
+
+    function fillTerms(terms, selectedExamTerm) {
+      termSelect.textContent = "";
+      if (!terms.length) {
+        const option = el("option", "No exam terms yet");
+        option.value = "";
+        termSelect.appendChild(option);
+        termSelect.disabled = true;
+        return;
+      }
+      terms.forEach((term) => {
+        const option = el("option", term.name);
+        option.value = String(term.name);
+        termSelect.appendChild(option);
+      });
+      const wanted = selectedExamTerm ? String(selectedExamTerm) : "";
+      termSelect.value = [...termSelect.options].some((o) => o.value === wanted)
+        ? wanted : termSelect.options[0].value;
+      termSelect.disabled = false;
+    }
+
+    function renderResult(data) {
+      currentData = data;
+      area.textContent = "";
+
+      // Not published yet: exact message, and NO download button is
+      // created in the DOM at all.
+      if (!data.available) {
+        area.appendChild(el("p", "Result not available yet", "empty-state"));
+        area.appendChild(el("p",
+          "Your result will appear here after your teacher publishes it.",
+          "section-note"));
+        return;
+      }
+
+      const student = data.student || {};
+      const term = data.term || {};
+      const subjects = Array.isArray(data.subjects) ? data.subjects : [];
+      const totals = data.totals || {};
+
+      const profileGrid = el("dl", null, "profile-grid");
+      const profileItem = (label, value) => {
+        const item = el("div", null, "profile-item");
+        item.appendChild(el("dt", label));
+        item.appendChild(el("dd",
+          value === null || value === undefined || value === "" ? "-" : value));
+        return item;
+      };
+      profileGrid.appendChild(profileItem("Student Name", student.fullName));
+      profileGrid.appendChild(profileItem("Father Name", student.fatherName));
+      profileGrid.appendChild(profileItem("Registration Number", student.registrationNumber));
+      profileGrid.appendChild(profileItem("Class", student.classLabel));
+      profileGrid.appendChild(profileItem("Roll Number", student.rollNumber));
+      profileGrid.appendChild(profileItem("Exam Term",
+        term.name ? (term.academicYear ? `${term.name} (${term.academicYear})` : term.name) : "-"));
+      area.appendChild(profileGrid);
+
+      const wrap = el("div", null, "student-table-wrap table-wrap");
+      const table = el("table");
+      table.appendChild(el("caption",
+        `Result${term.name ? ` - ${term.name}` : ""}`));
+      const thead = el("thead");
+      const headRow = el("tr");
+      ["Subject", "Total Marks", "Obtained Marks", "Quiz Marks"]
+        .forEach((label, index) => {
+          const th = el("th", label, index >= 1 ? "cell-number" : "");
+          th.scope = "col";
+          headRow.appendChild(th);
+        });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = el("tbody");
+      if (!subjects.length) {
+        const row = el("tr");
+        const cell = el("td", "No subject results in this term yet.");
+        cell.colSpan = 4;
+        row.appendChild(cell);
+        tbody.appendChild(row);
+      }
+      subjects.forEach((subject) => {
+        const row = el("tr");
+        row.appendChild(el("td", subject.subjectName || "-"));
+        row.appendChild(el("td", subject.totalMarks ?? "-", "cell-number"));
+        row.appendChild(el("td", subject.obtainedMarks ?? "-", "cell-number"));
+        row.appendChild(el("td",
+          subject.quizMarks === null || subject.quizMarks === undefined
+            ? "-" : subject.quizMarks, "cell-number"));
+        tbody.appendChild(row);
+      });
+      table.appendChild(tbody);
+
+      const tfoot = el("tfoot");
+      const footRow = el("tr");
+      const footLabel = el("th", "Total");
+      footLabel.scope = "row";
+      footRow.appendChild(footLabel);
+      footRow.appendChild(el("td", totals.totalMarks ?? "-", "cell-number"));
+      footRow.appendChild(el("td", totals.obtainedMarks ?? "-", "cell-number"));
+      footRow.appendChild(el("td",
+        totals.quizMarks === null || totals.quizMarks === undefined
+          ? "-" : totals.quizMarks, "cell-number"));
+      tfoot.appendChild(footRow);
+      table.appendChild(tfoot);
+      wrap.appendChild(table);
+      area.appendChild(wrap);
+
+      const summary = el("p", null, "result-summary");
+      const percentage = el("span");
+      percentage.appendChild(document.createTextNode("Percentage: "));
+      percentage.appendChild(el("span", formatPercentage(data.percentage), "summary-value"));
+      const grade = el("span");
+      grade.appendChild(document.createTextNode("Grade: "));
+      grade.appendChild(el("span", data.grade || "-", "summary-value"));
+      summary.append(percentage, grade);
+      area.appendChild(summary);
+      if (data.classSubjectCount &&
+          data.publishedSubjectCount < data.classSubjectCount) {
+        area.appendChild(el("p",
+          `${data.publishedSubjectCount} of ${data.classSubjectCount} ` +
+          "subjects are published so far. The rest will appear here " +
+          "when your teachers publish them.",
+          "section-note"));
+      }
+      area.appendChild(el("p",
+        "Grade scale: A+ ≥ 90%, A ≥ 80%, B ≥ 70%, C ≥ 60%, D ≥ 50%, F < 50%.",
+        "section-note"));
+
+      const actions = el("div", null, "row-actions");
+      const download = el("button", "Download Result Card (PDF)", "button-accent");
+      download.type = "button";
+      download.addEventListener("click", () => {
+        downloadResultCardPdf(currentData, (message) => showError(message));
+      });
+      actions.appendChild(download);
+      area.appendChild(actions);
+    }
+
+    async function loadResult(examTerm) {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading your result...", "state"));
+      try {
+        const data = await api("/api/student/result" + buildQuery({ examTerm }));
+        fillTerms(Array.isArray(data.terms) ? data.terms : [], data.selectedExamTerm);
+        renderResult(data);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load your result: ${error.message}`,
+          () => loadResult(termSelect.value || undefined)));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    termSelect.addEventListener("change", () => {
+      loadResult(termSelect.value || undefined);
+    });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initStudentPage("Result Card", "result");
+        if (!user) return;
+        await loadResult();
+      } catch (error) {
+        showStudentPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

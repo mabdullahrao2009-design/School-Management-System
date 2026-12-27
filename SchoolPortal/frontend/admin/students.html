@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Students - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Students</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="students-section" aria-labelledby="students-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="students-heading">Students</h2>
+            <button type="button" class="add-button" id="add-student">Add Student</button>
+          </div>
+
+          <div class="toolbar">
+            <div class="field">
+              <label for="student-search">Search students</label>
+              <input type="search" id="student-search" autocomplete="off"
+                     aria-describedby="student-search-hint">
+              <p class="field-hint" id="student-search-hint">Name, father name, registration or contact number.</p>
+            </div>
+            <div class="field">
+              <label for="student-class-filter">Class</label>
+              <select id="student-class-filter">
+                <option value="">All classes</option>
+              </select>
+            </div>
+            <div class="field field--check">
+              <label class="check-field" for="student-include-inactive">
+                <input type="checkbox" id="student-include-inactive">
+                <span>Show inactive</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Student records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Roll</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Father</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Registration</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="students-body">
+                <tr><td colspan="9"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="students-pagination" aria-label="Students pages"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="student-dialog" aria-labelledby="student-dialog-title">
+    <div class="dialog-body">
+      <h2 id="student-dialog-title">Add Student</h2>
+      <form id="student-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="student-fullName">Full name <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="student-fullName" name="fullName" required
+                   autocomplete="off" aria-describedby="student-form-fullName-error">
+            <p class="field-error" id="student-form-fullName-error" data-error-for="fullName"></p>
+          </div>
+          <div class="field">
+            <label for="student-fatherName">Father name <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="student-fatherName" name="fatherName" required autocomplete="off">
+            <p class="field-error" data-error-for="fatherName"></p>
+          </div>
+          <div class="field">
+            <label for="student-contactNumber">Contact number</label>
+            <input type="tel" id="student-contactNumber" name="contactNumber" autocomplete="off">
+            <p class="field-error" data-error-for="contactNumber"></p>
+          </div>
+          <div class="field">
+            <label for="student-registrationNumber">Registration number <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="student-registrationNumber" name="registrationNumber" required
+                   autocomplete="off" aria-describedby="student-form-registrationNumber-error">
+            <p class="field-error" id="student-form-registrationNumber-error" data-error-for="registrationNumber"></p>
+          </div>
+          <div class="field">
+            <label for="student-dateOfBirth">Date of birth</label>
+            <input type="date" id="student-dateOfBirth" name="dateOfBirth">
+            <p class="field-error" data-error-for="dateOfBirth"></p>
+          </div>
+          <div class="field">
+            <label for="student-gender">Gender</label>
+            <select id="student-gender" name="gender">
+              <option value="">Not specified</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+            <p class="field-error" data-error-for="gender"></p>
+          </div>
+          <div class="field">
+            <label for="student-admissionDate">Admission date</label>
+            <input type="date" id="student-admissionDate" name="admissionDate">
+            <p class="field-error" data-error-for="admissionDate"></p>
+          </div>
+          <div class="field">
+            <label for="student-classId">Class <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="student-classId" name="classId" required aria-describedby="student-class-hint">
+              <option value="">Select a class</option>
+            </select>
+            <p class="field-hint" id="student-class-hint">Every student is enrolled in a class with a roll number.</p>
+            <p class="field-error" data-error-for="classId"></p>
+          </div>
+          <div class="field">
+            <label for="student-rollNumber">Roll number <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="student-rollNumber" name="rollNumber" required inputmode="numeric"
+                   autocomplete="off" aria-describedby="student-roll-hint student-form-rollNumber-error">
+            <p class="field-hint" id="student-roll-hint">Unique inside the selected class.</p>
+            <p class="field-error" id="student-form-rollNumber-error" data-error-for="rollNumber"></p>
+          </div>
+          <div class="field field--wide">
+            <label for="student-address">Address</label>
+            <textarea id="student-address" name="address"></textarea>
+            <p class="field-error" data-error-for="address"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit" id="student-submit">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const studentDialog = document.getElementById("student-dialog");
+    const studentForm = document.getElementById("student-form");
+    let editingStudentId = null;
+    let studentsList = null;
+
+    function studentRow(item) {
+      const row = document.createElement("tr");
+      if (!item.isActive) row.className = "row--inactive";
+      row.appendChild(el("td", item.rollNumber ?? "-"));
+      row.appendChild(el("td", item.fullName));
+      row.appendChild(el("td", item.fatherName || "-"));
+      const classCell = document.createElement("td");
+      classCell.appendChild(el("span", item.className || "Not enrolled"));
+      if (item.academicYear) {
+        classCell.appendChild(el("span", item.academicYear, "cell-sub"));
+      }
+      row.appendChild(classCell);
+      row.appendChild(el("td", item.registrationNumber || "-"));
+      row.appendChild(el("td", item.contactNumber || "-"));
+      row.appendChild(accountCell(item));
+      const statusCell = document.createElement("td");
+      statusCell.appendChild(statusBadge(item.isActive));
+      row.appendChild(statusCell);
+      row.appendChild(actionsCell([
+        actionButton("Edit", `Edit student ${item.fullName}`,
+          () => openStudentForm(item), "button-secondary"),
+        actionButton("Set Password", `Set password for ${item.fullName}`,
+          () => adminSetPassword("students", item.id, item.fullName),
+          "button-secondary"),
+        actionButton(item.isActive ? "Deactivate" : "Reactivate",
+          `${item.isActive ? "Deactivate" : "Reactivate"} student ${item.fullName}`,
+          () => toggleRecordStatus({
+            url: `/api/admin/students/${item.id}`,
+            name: item.fullName,
+            isActive: item.isActive,
+            onDone: () => studentsList.refresh(),
+          }), "button-secondary"),
+        actionButton("Delete", `Delete student ${item.fullName}`,
+          () => deleteRecord({
+            url: `/api/admin/students/${item.id}`,
+            name: item.fullName,
+            onDone: () => studentsList.refresh(),
+          }), "button-danger"),
+      ]));
+      return row;
+    }
+
+    async function openStudentForm(item) {
+      editingStudentId = item ? item.id : null;
+      document.getElementById("student-dialog-title").textContent =
+        item ? `Edit Student - ${item.fullName}` : "Add Student";
+      document.getElementById("student-submit").textContent =
+        item ? "Save Changes" : "Add Student";
+      studentForm.reset();
+      clearFormErrors(studentForm);
+      // Fresh class options every open (inactive included so an
+      // existing enrolment in an inactive class stays selectable).
+      try {
+        await loadClassOptions(studentForm.elements.classId, {
+          includeInactive: true,
+          placeholder: "Select a class",
+          selectedValue: item && item.classId ? item.classId : "",
+        });
+      } catch (error) {
+        showError(`Could not load classes: ${error.message}`);
+      }
+      if (item) {
+        studentForm.elements.fullName.value = item.fullName || "";
+        studentForm.elements.fatherName.value = item.fatherName || "";
+        studentForm.elements.contactNumber.value = item.contactNumber || "";
+        studentForm.elements.address.value = item.address || "";
+        studentForm.elements.dateOfBirth.value =
+          item.dateOfBirth ? String(item.dateOfBirth).slice(0, 10) : "";
+        studentForm.elements.gender.value = item.gender || "";
+        studentForm.elements.registrationNumber.value = item.registrationNumber || "";
+        studentForm.elements.admissionDate.value =
+          item.admissionDate ? String(item.admissionDate).slice(0, 10) : "";
+        studentForm.elements.classId.value = item.classId ? String(item.classId) : "";
+        studentForm.elements.rollNumber.value = item.rollNumber ?? "";
+      }
+      openDialog(studentDialog, "#student-fullName");
+    }
+
+    async function submitStudent(form) {
+      if (!validateForm(form, [
+        { name: "fullName", label: "Full name", required: true },
+        { name: "fatherName", label: "Father name", required: true },
+        { name: "registrationNumber", label: "Registration number", required: true },
+        { name: "classId", label: "Class", required: true },
+        { name: "rollNumber", label: "Roll number", required: true },
+      ])) return;
+      const values = formValues(form, [
+        "fullName", "fatherName", "contactNumber", "address", "dateOfBirth",
+        "gender", "registrationNumber", "admissionDate", "classId", "rollNumber",
+      ]);
+      const body = {
+        fullName: values.fullName,
+        fatherName: values.fatherName,
+        contactNumber: values.contactNumber,
+        address: values.address,
+        dateOfBirth: values.dateOfBirth,
+        gender: values.gender,
+        registrationNumber: values.registrationNumber,
+        admissionDate: values.admissionDate,
+        classId: Number(values.classId),
+        rollNumber: Number(values.rollNumber),
+      };
+      const data = editingStudentId
+        ? await api(`/api/admin/students/${editingStudentId}`, { method: "PUT", body })
+        : await api("/api/admin/students", { method: "POST", body });
+      closeDialog(studentDialog);
+      showSuccess(data.message ||
+        (editingStudentId ? "Student updated." : "Student added."));
+      await studentsList.refresh();
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Students", "students");
+        if (!user) return;
+
+        studentsList = createListController({
+          section: document.getElementById("students-section"),
+          tbody: document.getElementById("students-body"),
+          pagination: document.getElementById("students-pagination"),
+          colCount: 9,
+          emptyMessage: "No students found. Try a different search, or add a student.",
+          fetchPage: (state) => api("/api/admin/students" + buildQuery({
+            search: state.search,
+            classId: state.filters.classId,
+            includeInactive: state.filters.includeInactive,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: studentRow,
+        });
+
+        wireSearch(document.getElementById("student-search"), studentsList);
+        document.getElementById("student-class-filter")
+          .addEventListener("change", (event) => {
+            studentsList.setFilter("classId", event.target.value);
+          });
+        document.getElementById("student-include-inactive")
+          .addEventListener("change", (event) => {
+            studentsList.setFilter("includeInactive", event.target.checked);
+          });
+        document.getElementById("add-student")
+          .addEventListener("click", () => openStudentForm(null));
+        setupFormDialog({
+          dialog: studentDialog, form: studentForm, onSubmit: submitStudent,
+        });
+
+        try {
+          await loadClassOptions(
+            document.getElementById("student-class-filter"),
+            { includeInactive: true, placeholder: "All classes" });
+        } catch (error) {
+          showError(`Could not load classes for the filter: ${error.message}`);
+        }
+        await studentsList.load();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

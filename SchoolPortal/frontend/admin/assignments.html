@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assignments - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Assignments</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="admin-section" id="class-subjects-section" aria-labelledby="class-subjects-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="class-subjects-heading">Step 1: Assign Subjects to Classes</h2>
+            <button type="button" class="add-button" id="add-class-subject">Add Class Subject</button>
+          </div>
+          <p class="muted">First assign subjects to each class here. Then assign a teacher to one subject in many classes, for example Miss Laiba - Computer (3-A, 4-A, 5-B) or Sir Bilal - Maths (Class 5 to Matric).</p>
+          <div class="toolbar">
+            <div class="field">
+              <label for="class-subject-search">Search class subjects</label>
+              <input type="search" id="class-subject-search" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="class-subject-class-filter">Class</label>
+              <select id="class-subject-class-filter">
+                <option value="">All classes</option>
+              </select>
+            </div>
+          </div>
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Class subject records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Class</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="class-subjects-body">
+                <tr><td colspan="3"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="class-subjects-pagination" aria-label="Class subjects pages"></nav>
+        </section>
+        <section class="admin-section" id="assignments-section" aria-labelledby="assignments-heading" aria-busy="true">
+          <div class="section-head">
+            <h2 id="assignments-heading">Step 2: Teacher Assignments (Subject + Classes)</h2>
+            <button type="button" class="add-button" id="add-assignment">Add Assignment</button>
+          </div>
+          <div class="toolbar">
+            <div class="field">
+              <label for="assignment-search">Search assignments</label>
+              <input type="search" id="assignment-search" autocomplete="off"
+                     aria-describedby="assignment-search-hint">
+              <p class="field-hint" id="assignment-search-hint">Teacher, class or subject.</p>
+            </div>
+            <div class="field">
+              <label for="assignment-class-filter">Class</label>
+              <select id="assignment-class-filter">
+                <option value="">All classes</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="assignment-teacher-filter">Teacher</label>
+              <select id="assignment-teacher-filter">
+                <option value="">All teachers</option>
+              </select>
+            </div>
+          </div>
+          <div class="admin-table-wrap table-wrap">
+            <table>
+              <caption>Teacher assignment records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Teacher</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Class Teacher</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="assignments-body">
+                <tr><td colspan="5"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" id="assignments-pagination" aria-label="Teacher assignments pages"></nav>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="assignment-dialog" aria-labelledby="assignment-dialog-title">
+    <div class="dialog-body">
+      <h2 id="assignment-dialog-title">Assign Teacher to Subject + Classes</h2>
+      <form id="assignment-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="assignment-teacherId">Teacher <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="assignment-teacherId" name="teacherId" required
+                    aria-describedby="assignment-form-teacherId-error">
+              <option value="">Select a teacher</option>
+            </select>
+            <p class="field-error" id="assignment-form-teacherId-error" data-error-for="teacherId"></p>
+          </div>
+          <div class="field">
+            <label for="assignment-subjectId">Subject <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="assignment-subjectId" name="subjectId" required
+                    aria-describedby="assignment-subject-hint assignment-form-subjectId-error">
+              <option value="">Select a subject</option>
+            </select>
+            <p class="field-hint" id="assignment-subject-hint">One teacher, one subject, many classes.</p>
+            <p class="field-error" id="assignment-form-subjectId-error" data-error-for="subjectId"></p>
+          </div>
+          <div class="field field--wide">
+            <span class="field-label">Classes <span class="required-mark" aria-hidden="true">*</span></span>
+            <div id="assignment-classes" class="check-grid">
+              <p class="muted">Select a subject first.</p>
+            </div>
+            <p class="field-hint" id="assignment-classes-hint">Tick every class this teacher will teach this subject in. Only classes where this subject is assigned (Step 1) are listed.</p>
+            <p class="field-error" data-error-for="classIds"></p>
+          </div>
+          <div class="field field--wide">
+            <label class="check-field" for="assignment-isClassTeacher">
+              <input type="checkbox" id="assignment-isClassTeacher" name="isClassTeacher"
+                     aria-describedby="assignment-class-teacher-hint">
+              <span>Class teacher (only when one class is ticked)</span>
+            </label>
+            <p class="field-hint" id="assignment-class-teacher-hint">Each class can have only one class teacher.</p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit">Assign Teacher</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="class-subject-dialog" aria-labelledby="class-subject-dialog-title">
+    <div class="dialog-body">
+      <h2 id="class-subject-dialog-title">Add Class Subject</h2>
+      <form id="class-subject-form" novalidate>
+        <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="class-subject-classId">Class <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="class-subject-classId" name="classId" required
+                    aria-describedby="class-subject-form-classId-error">
+              <option value="">Select a class</option>
+            </select>
+            <p class="field-error" id="class-subject-form-classId-error" data-error-for="classId"></p>
+          </div>
+          <div class="field">
+            <label for="class-subject-subjectId">Subject <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="class-subject-subjectId" name="subjectId" required
+                    aria-describedby="class-subject-form-subjectId-error">
+              <option value="">Select a subject</option>
+            </select>
+            <p class="field-error" id="class-subject-form-subjectId-error" data-error-for="subjectId"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-secondary" data-close>Cancel</button>
+          <button type="submit">Add Class Subject</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const assignmentDialog = document.getElementById("assignment-dialog");
+    const assignmentForm = document.getElementById("assignment-form");
+    const classSubjectDialog = document.getElementById("class-subject-dialog");
+    const classSubjectForm = document.getElementById("class-subject-form");
+    let assignmentsList = null;
+    let classSubjectsList = null;
+
+    function assignmentRow(item) {
+      const row = document.createElement("tr");
+      row.appendChild(el("td", item.teacherName));
+      row.appendChild(el("td", item.className));
+      row.appendChild(el("td", item.subjectName || "No subject"));
+      const badgeCell = document.createElement("td");
+      if (item.isClassTeacher) badgeCell.appendChild(badge("Class Teacher", "info"));
+      else badgeCell.appendChild(el("span", "-", "muted"));
+      row.appendChild(badgeCell);
+      const label = `${item.teacherName} - ${item.className}` +
+        (item.subjectName ? ` - ${item.subjectName}` : "");
+      row.appendChild(actionsCell([
+        actionButton("Edit", `Edit assignment ${label}`, async () => {
+          const next = !item.isClassTeacher;
+          const confirmed = await confirmDialog({
+            title: "Edit assignment",
+            message: next
+              ? `Make ${item.teacherName} the class teacher of ${item.className}? ` +
+                "They will mark this class's attendance."
+              : `Remove ${item.teacherName} as class teacher of ${item.className}?`,
+            confirmLabel: next ? "Make Class Teacher" : "Remove",
+          });
+          if (!confirmed) return;
+          try {
+            const data = await api(
+              `/api/admin/teacher-assignments/${item.id}`,
+              { method: "PUT", body: { isClassTeacher: next } });
+            showSuccess(data.message || "Teacher assignment updated.");
+            await assignmentsList.refresh();
+          } catch (error) {
+            showError(error.message);
+          }
+        }),
+        actionButton("Delete", `Delete assignment ${label}`,
+          () => deleteRecord({
+            url: `/api/admin/teacher-assignments/${item.id}`,
+            name: `assignment ${label}`,
+            detail: `This removes ${item.teacherName} from ${item.className}` +
+              (item.subjectName ? ` (${item.subjectName})` : "") +
+              ". This cannot be undone.",
+            onDone: () => assignmentsList.refresh(),
+          }), "button-danger"),
+      ]));
+      return row;
+    }
+
+    function classSubjectRow(item) {
+      const row = document.createElement("tr");
+      row.appendChild(el("td", item.className));
+      row.appendChild(el("td", item.subjectName));
+      row.appendChild(actionsCell([
+        actionButton("Delete",
+          `Delete ${item.subjectName} from class ${item.className}`,
+          () => deleteRecord({
+            url: `/api/admin/class-subjects/${item.id}`,
+            name: `${item.subjectName} from class ${item.className}`,
+            detail: `${item.subjectName} will no longer be linked to ` +
+              `${item.className}. This cannot be undone.`,
+            onDone: async () => {
+              await classSubjectsList.refresh();
+              await assignmentsList.refresh();
+            },
+          }), "button-danger"),
+      ]));
+      return row;
+    }
+
+    // Teacher assignment is subject + classes: pick a teacher and
+    // one subject, then tick every class (where that subject is
+    // assigned in Step 1) the teacher will teach it in.
+    async function refreshAssignmentClasses() {
+      const subjectId = assignmentForm.elements.subjectId.value;
+      const box = document.getElementById("assignment-classes");
+      box.textContent = "";
+      if (!subjectId) {
+        box.appendChild(el("p", "Select a subject first.", "muted"));
+        return;
+      }
+      box.appendChild(el("p", "Loading classes...", "muted"));
+      try {
+        const [links, classes] = await Promise.all([
+          fetchAll("/api/admin/class-subjects", {}),
+          fetchAll("/api/admin/classes", {}),
+        ]);
+        const classById = new Map(classes.map((c) => [Number(c.id), c]));
+        const linked = links.filter(
+          (item) => Number(item.subjectId) === Number(subjectId));
+        box.textContent = "";
+        if (!linked.length) {
+          box.appendChild(el("p",
+            "This subject is not assigned to any class yet. " +
+            "Assign it to classes first in Step 1 above.", "muted"));
+          return;
+        }
+        linked.forEach((item) => {
+          const cls = classById.get(Number(item.classId));
+          const label = el("label", null, "check-field");
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.name = "classIds";
+          input.value = String(item.classId);
+          label.appendChild(input);
+          label.appendChild(el("span",
+            item.className + (cls && cls.academicYear
+              ? ` (${cls.academicYear})` : "")));
+          box.appendChild(label);
+        });
+      } catch (error) {
+        box.textContent = "";
+        box.appendChild(el("p",
+          `Could not load classes: ${error.message}`, "muted"));
+      }
+    }
+
+    async function openAssignmentForm() {
+      assignmentForm.reset();
+      clearFormErrors(assignmentForm);
+      try {
+        await Promise.all([
+          loadTeacherOptions(assignmentForm.elements.teacherId, {
+            placeholder: "Select a teacher", selectedValue: "",
+          }),
+          loadSubjectOptions(assignmentForm.elements.subjectId, {
+            placeholder: "Select a subject", selectedValue: "",
+          }),
+        ]);
+      } catch (error) {
+        showError(`Could not load teachers/subjects: ${error.message}`);
+      }
+      await refreshAssignmentClasses();
+      openDialog(assignmentDialog, "#assignment-teacherId");
+    }
+
+    async function submitAssignment(form) {
+      if (!validateForm(form, [
+        { name: "teacherId", label: "Teacher", required: true },
+        { name: "subjectId", label: "Subject", required: true },
+      ])) return;
+      const classIds = [...form.querySelectorAll(
+        'input[name="classIds"]:checked')].map((input) => Number(input.value));
+      if (!classIds.length) {
+        showFormErrors(form, {
+          classIds: "Tick at least one class.",
+        });
+        return;
+      }
+      const isClassTeacher = form.elements.isClassTeacher.checked;
+      if (isClassTeacher && classIds.length !== 1) {
+        showFormErrors(form, {
+          classIds: "Class teacher can be set only when exactly " +
+            "one class is ticked.",
+        });
+        return;
+      }
+      const teacherId = Number(form.elements.teacherId.value);
+      const subjectId = Number(form.elements.subjectId.value);
+      let added = 0;
+      const failures = [];
+      for (const classId of classIds) {
+        try {
+          await api("/api/admin/teacher-assignments", {
+            method: "POST",
+            body: { teacherId, classId, subjectId, isClassTeacher },
+          });
+          added += 1;
+        } catch (error) {
+          failures.push(error.message);
+        }
+      }
+      closeDialog(assignmentDialog);
+      if (added) {
+        showSuccess(`Teacher assigned to ${added} ` +
+          `${added === 1 ? "class" : "classes"}.`);
+      }
+      if (failures.length) showError(failures.join(" "));
+      await assignmentsList.refresh();
+    }
+
+    async function openClassSubjectForm() {
+      classSubjectForm.reset();
+      clearFormErrors(classSubjectForm);
+      try {
+        await Promise.all([
+          loadClassOptions(classSubjectForm.elements.classId, {
+            placeholder: "Select a class", selectedValue: "",
+          }),
+          loadSubjectOptions(classSubjectForm.elements.subjectId, {
+            placeholder: "Select a subject", selectedValue: "",
+          }),
+        ]);
+      } catch (error) {
+        showError(`Could not load classes/subjects: ${error.message}`);
+      }
+      openDialog(classSubjectDialog, "#class-subject-classId");
+    }
+
+    async function submitClassSubject(form) {
+      if (!validateForm(form, [
+        { name: "classId", label: "Class", required: true },
+        { name: "subjectId", label: "Subject", required: true },
+      ])) return;
+      const values = formValues(form, ["classId", "subjectId"]);
+      const data = await api("/api/admin/class-subjects", {
+        method: "POST",
+        body: {
+          classId: Number(values.classId),
+          subjectId: Number(values.subjectId),
+        },
+      });
+      closeDialog(classSubjectDialog);
+      showSuccess(data.message || "Class subject added.");
+      await classSubjectsList.refresh();
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Assignments", "assignments");
+        if (!user) return;
+
+        assignmentsList = createListController({
+          section: document.getElementById("assignments-section"),
+          tbody: document.getElementById("assignments-body"),
+          pagination: document.getElementById("assignments-pagination"),
+          colCount: 5,
+          emptyMessage: "No teacher assignments found. Add an assignment to link a teacher to a class.",
+          fetchPage: (state) => api("/api/admin/teacher-assignments" + buildQuery({
+            search: state.search,
+            classId: state.filters.classId,
+            teacherId: state.filters.teacherId,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: assignmentRow,
+        });
+        classSubjectsList = createListController({
+          section: document.getElementById("class-subjects-section"),
+          tbody: document.getElementById("class-subjects-body"),
+          pagination: document.getElementById("class-subjects-pagination"),
+          colCount: 3,
+          emptyMessage: "No class subjects found. Link a subject to a class to get started.",
+          fetchPage: (state) => api("/api/admin/class-subjects" + buildQuery({
+            search: state.search,
+            classId: state.filters.classId,
+            page: state.page,
+            pageSize: state.pageSize,
+          })),
+          renderRow: classSubjectRow,
+        });
+
+        wireSearch(document.getElementById("assignment-search"), assignmentsList);
+        wireSearch(document.getElementById("class-subject-search"), classSubjectsList);
+        document.getElementById("assignment-class-filter")
+          .addEventListener("change", (event) => {
+            assignmentsList.setFilter("classId", event.target.value);
+          });
+        document.getElementById("assignment-teacher-filter")
+          .addEventListener("change", (event) => {
+            assignmentsList.setFilter("teacherId", event.target.value);
+          });
+        document.getElementById("class-subject-class-filter")
+          .addEventListener("change", (event) => {
+            classSubjectsList.setFilter("classId", event.target.value);
+          });
+        document.getElementById("add-assignment")
+          .addEventListener("click", openAssignmentForm);
+        document.getElementById("add-class-subject")
+          .addEventListener("click", openClassSubjectForm);
+        assignmentForm.elements.subjectId
+          .addEventListener("change", refreshAssignmentClasses);
+        setupFormDialog({
+          dialog: assignmentDialog, form: assignmentForm, onSubmit: submitAssignment,
+        });
+        setupFormDialog({
+          dialog: classSubjectDialog, form: classSubjectForm,
+          onSubmit: submitClassSubject,
+        });
+
+        try {
+          await Promise.all([
+            loadClassOptions(document.getElementById("assignment-class-filter"), {
+              includeInactive: true, placeholder: "All classes",
+            }),
+            loadTeacherOptions(document.getElementById("assignment-teacher-filter"), {
+              includeInactive: true, placeholder: "All teachers",
+            }),
+            loadClassOptions(document.getElementById("class-subject-class-filter"), {
+              includeInactive: true, placeholder: "All classes",
+            }),
+          ]);
+        } catch (error) {
+          showError(`Could not load filter options: ${error.message}`);
+        }
+        await Promise.all([assignmentsList.load(), classSubjectsList.load()]);
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

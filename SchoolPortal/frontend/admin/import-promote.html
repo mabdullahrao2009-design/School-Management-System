@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Import &amp; Promote - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Import &amp; Promote</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="import-heading">
+          <h2 id="import-heading">Import Students from CSV</h2>
+          <p class="section-note">
+            Download the sample file, fill in your students, then choose
+            the file (or paste the CSV text) and press Preview. Import
+            is all-or-nothing: if any row has an error, nothing is
+            imported until the file is fixed.
+          </p>
+          <p class="mono">
+            Columns: FullName, FatherName, ContactNumber, Address,
+            DateOfBirth, Gender, RegistrationNumber, AdmissionDate,
+            ClassLabel, RollNumber
+          </p>
+          <div class="form-actions">
+            <button type="button" class="button-secondary" id="sample-csv">
+              Download Sample CSV
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="import-file">CSV file</label>
+            <input type="file" id="import-file" accept=".csv,text/csv"
+                   aria-describedby="import-file-hint import-file-error">
+            <p class="field-hint" id="import-file-hint">Choosing a file fills the text box below so you can check it before previewing.</p>
+            <p class="field-error" id="import-file-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="import-text">CSV text</label>
+            <textarea id="import-text" class="csv-input" spellcheck="false"
+                      aria-describedby="import-text-error"
+                      placeholder="FullName,FatherName,ContactNumber,Address,DateOfBirth,Gender,RegistrationNumber,AdmissionDate,ClassLabel,RollNumber"></textarea>
+            <p class="field-error" id="import-text-error" role="alert"></p>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="button-secondary" id="import-preview">Preview</button>
+            <button type="button" id="import-confirm" disabled>Import Students</button>
+          </div>
+          <div id="import-result" aria-live="polite"></div>
+          <div id="import-preview-area"></div>
+        </section>
+
+        <section class="card" aria-labelledby="promote-heading">
+          <h2 id="promote-heading">Promote Students to Next Class</h2>
+          <p class="section-note">
+            Choose the current class and the next class, untick any
+            student who should stay, then promote. Attendance, results
+            and fees history stay with each student.
+          </p>
+          <div class="toolbar">
+            <div class="field">
+              <label for="promote-from">From class</label>
+              <select id="promote-from"><option value="">Loading classes...</option></select>
+            </div>
+            <div class="field">
+              <label for="promote-to">To class</label>
+              <select id="promote-to"><option value="">Loading classes...</option></select>
+            </div>
+            <button type="button" class="button-secondary" id="promote-load">Load Students</button>
+          </div>
+          <p class="field-error" id="promote-error" role="alert"></p>
+
+          <fieldset class="radio-group">
+            <legend>Roll numbers in the new class</legend>
+            <div class="radio-options">
+              <label class="radio-option" for="roll-keep">
+                <input type="radio" id="roll-keep" name="rollMode" value="keep" checked>
+                <span>Keep current roll numbers</span>
+              </label>
+              <label class="radio-option" for="roll-resequence">
+                <input type="radio" id="roll-resequence" name="rollMode" value="resequence">
+                <span>Resequence 1, 2, 3...</span>
+              </label>
+            </div>
+            <p class="field-hint">
+              Keep: each student keeps the same roll number (promotion
+              stops if a roll number is already taken in the new class).
+              Resequence: promoted students get fresh roll numbers
+              1, 2, 3... in list order.
+            </p>
+          </fieldset>
+
+          <div class="section-head">
+            <p class="table-count" id="promote-count" aria-live="polite"></p>
+            <div class="row-actions">
+              <button type="button" class="button-secondary button-small" id="promote-all" disabled>Select All</button>
+              <button type="button" class="button-secondary button-small" id="promote-none" disabled>Select None</button>
+            </div>
+          </div>
+          <div id="promote-area" aria-busy="false">
+            <p class="empty-state">Choose a class to load its students.</p>
+          </div>
+          <div id="promote-result" aria-live="polite"></div>
+          <div class="form-actions">
+            <button type="button" id="promote-submit" disabled>Promote Selected Students</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    // ----- Import -----
+    const IMPORT_HEADER = ["FullName", "FatherName", "ContactNumber",
+      "Address", "DateOfBirth", "Gender", "RegistrationNumber",
+      "AdmissionDate", "ClassLabel", "RollNumber"];
+
+    function buildSampleCsv() {
+      return buildCsv(IMPORT_HEADER, [
+        ["Ahmed Khan", "Ali Khan", "0300-1234567", "House 1, Street 2",
+          "2012-05-10", "Male", "REG-EXAMPLE-1", "2026-04-01", "8-A", 1],
+        ["Fatima Noor", "Noor Ahmed", "0300-7654321", "House 3, Street 4",
+          "2012-08-15", "Female", "REG-EXAMPLE-2", "2026-04-01", "8-A", 2],
+      ]);
+    }
+
+    document.getElementById("sample-csv").addEventListener("click", () => {
+      downloadBlob(
+        new Blob([buildSampleCsv()], { type: "text/csv;charset=utf-8" }),
+        "student-import-sample.csv");
+      showSuccess("Sample CSV downloaded. Replace the example rows with your students.");
+    });
+
+    const importText = document.getElementById("import-text");
+    const importFile = document.getElementById("import-file");
+    const importConfirm = document.getElementById("import-confirm");
+    const previewArea = document.getElementById("import-preview-area");
+    const importResult = document.getElementById("import-result");
+    let lastPreview = null; // { csvText, totalRows, validRows, errorRows }
+
+    function invalidatePreview(note) {
+      lastPreview = null;
+      importConfirm.disabled = true;
+      if (note) {
+        importResult.textContent = "";
+        importResult.appendChild(banner(note, "warning"));
+      }
+    }
+    importText.addEventListener("input", () => {
+      if (lastPreview && importText.value !== lastPreview.csvText) {
+        invalidatePreview("The CSV changed after preview. Press Preview again before importing.");
+      }
+    });
+
+    importFile.addEventListener("change", async () => {
+      const errorLine = document.getElementById("import-file-error");
+      errorLine.textContent = "";
+      const file = importFile.files && importFile.files[0];
+      if (!file) return;
+      if (!/\.csv$/i.test(file.name)) {
+        errorLine.textContent = "Choose a .csv file.";
+        importFile.value = "";
+        return;
+      }
+      try {
+        importText.value = await file.text();
+        invalidatePreview(null);
+        previewArea.textContent = "";
+        importResult.textContent = "";
+        importResult.appendChild(banner(
+          `Loaded "${file.name}". Press Preview to check every row.`, "info"));
+      } catch (error) {
+        errorLine.textContent = `Could not read the file: ${error.message}`;
+      }
+    });
+
+    function renderPreview(data) {
+      previewArea.textContent = "";
+      const rows = Array.isArray(data.preview) ? data.preview : [];
+      if (!rows.length) {
+        previewArea.appendChild(el("p",
+          "No student rows found. Check the header row and add at least one student.",
+          "empty-state"));
+        return;
+      }
+      const wrap = el("div", null, "admin-table-wrap table-wrap");
+      const table = document.createElement("table");
+      table.appendChild(el("caption", "Import preview"));
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      ["Row", "Student", "Registration", "Class", "Roll", "Status / Errors"]
+        .forEach((text) => {
+          const th = el("th", text);
+          th.scope = "col";
+          headRow.appendChild(th);
+        });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      rows.forEach((item) => {
+        const errors = Array.isArray(item.errors) ? item.errors : [];
+        const row = document.createElement("tr");
+        row.className = errors.length ? "row--error" : "row--valid";
+        row.appendChild(el("td", item.rowNumber ?? "-"));
+        const nameCell = document.createElement("td");
+        nameCell.appendChild(el("span", item.fullName || "-"));
+        if (item.fatherName) {
+          nameCell.appendChild(el("span", `Father: ${item.fatherName}`, "cell-sub"));
+        }
+        row.appendChild(nameCell);
+        row.appendChild(el("td", item.registrationNumber || "-"));
+        row.appendChild(el("td", item.classLabel || "-"));
+        row.appendChild(el("td", item.rollNumber ?? "-"));
+        const statusCell = document.createElement("td");
+        if (!errors.length) {
+          statusCell.appendChild(badge("Valid", "active"));
+        } else {
+          statusCell.appendChild(badge("Error", "danger"));
+          const list = el("ul", null, "error-list");
+          errors.forEach((message) => list.appendChild(el("li", message)));
+          statusCell.appendChild(list);
+        }
+        row.appendChild(statusCell);
+        tbody.appendChild(row);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      previewArea.appendChild(wrap);
+    }
+
+    async function runImport(dryRun) {
+      const csvText = importText.value;
+      const textError = document.getElementById("import-text-error");
+      textError.textContent = "";
+      if (!csvText.trim()) {
+        textError.textContent =
+          "Choose a CSV file or paste CSV text first (download the sample to see the format).";
+        importText.focus();
+        return null;
+      }
+      return api("/api/admin/students/import", {
+        method: "POST",
+        body: { csvText, dryRun },
+      });
+    }
+
+    document.getElementById("import-preview").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      setButtonBusy(button, true, "Checking...");
+      importResult.textContent = "";
+      try {
+        const data = await runImport(true);
+        if (!data) return;
+        lastPreview = {
+          csvText: importText.value,
+          totalRows: data.totalRows ?? 0,
+          validRows: data.validRows ?? 0,
+          errorRows: data.errorRows ?? 0,
+        };
+        renderPreview(data);
+        const canImport = lastPreview.errorRows === 0 && lastPreview.validRows > 0;
+        importConfirm.disabled = !canImport;
+        importResult.appendChild(banner(
+          `${lastPreview.totalRows} row(s): ${lastPreview.validRows} valid, ` +
+          `${lastPreview.errorRows} with errors. ` +
+          (canImport
+            ? "Press Import Students to add them."
+            : "Fix every error row and preview again - import is " +
+              "all-or-nothing, so nothing is imported while errors remain."),
+          canImport ? "success" : "warning"));
+      } catch (error) {
+        invalidatePreview(null);
+        importResult.appendChild(errorBox(
+          `Could not preview the CSV: ${error.message}`));
+      } finally {
+        setButtonBusy(button, false);
+      }
+    });
+
+    importConfirm.addEventListener("click", async () => {
+      if (!lastPreview || lastPreview.errorRows > 0) return;
+      const confirmed = await confirmDialog({
+        title: "Import these students?",
+        message: `${lastPreview.validRows} student(s) will be added. ` +
+          "Import is all-or-nothing: if the server finds any error, " +
+          "no student is imported.",
+        confirmLabel: "Import Students",
+      });
+      if (!confirmed) return;
+      setButtonBusy(importConfirm, true, "Importing...");
+      try {
+        const data = await runImport(false);
+        if (!data) return;
+        renderPreview(data);
+        if ((data.errorRows ?? 0) > 0) {
+          lastPreview = {
+            csvText: importText.value,
+            totalRows: data.totalRows ?? 0,
+            validRows: data.validRows ?? 0,
+            errorRows: data.errorRows ?? 0,
+          };
+          importConfirm.disabled = true;
+          importResult.textContent = "";
+          importResult.appendChild(banner(
+            data.message ||
+              "Nothing was imported because some rows have errors. Fix them and preview again.",
+            "error"));
+          return;
+        }
+        importResult.textContent = "";
+        importResult.appendChild(banner(
+          data.message || `Imported ${data.imported ?? lastPreview.validRows} student(s).`,
+          "success"));
+        showSuccess(data.message ||
+          `Imported ${data.imported ?? lastPreview.validRows} student(s).`);
+        invalidatePreview(null);
+      } catch (error) {
+        importResult.textContent = "";
+        importResult.appendChild(errorBox(
+          `Import failed, nothing was imported: ${error.message}`));
+      } finally {
+        setButtonBusy(importConfirm, false);
+        if (!lastPreview) importConfirm.disabled = true;
+      }
+    });
+
+    // ----- Promote -----
+    const fromSelect = document.getElementById("promote-from");
+    const toSelect = document.getElementById("promote-to");
+    const promoteArea = document.getElementById("promote-area");
+    const promoteResult = document.getElementById("promote-result");
+    const promoteError = document.getElementById("promote-error");
+    const promoteSubmit = document.getElementById("promote-submit");
+    let candidates = [];
+
+    function selectedCandidateIds() {
+      return [...promoteArea.querySelectorAll('input[type="checkbox"]:checked')]
+        .map((box) => Number(box.value));
+    }
+
+    function syncPromoteCount() {
+      const selected = selectedCandidateIds().length;
+      document.getElementById("promote-count").textContent = candidates.length
+        ? `${selected} of ${candidates.length} student(s) selected`
+        : "";
+      promoteSubmit.disabled = !candidates.length || selected === 0;
+      document.getElementById("promote-all").disabled = !candidates.length;
+      document.getElementById("promote-none").disabled = !candidates.length;
+    }
+
+    function renderCandidates(items, classLabelText) {
+      candidates = items;
+      promoteArea.textContent = "";
+      if (!items.length) {
+        promoteArea.appendChild(el("p",
+          `No students in ${classLabelText || "this class"} to promote.`,
+          "empty-state"));
+        syncPromoteCount();
+        return;
+      }
+      const list = el("ul", null, "check-list");
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        const label = el("label", null, "check-field");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = String(item.studentId);
+        box.checked = true;
+        box.addEventListener("change", syncPromoteCount);
+        label.appendChild(box);
+        label.appendChild(el("span",
+          `Roll ${item.rollNumber ?? "-"} - ${item.studentName || "Student"}` +
+          `${item.registrationNumber ? ` (${item.registrationNumber})` : ""}`));
+        li.appendChild(label);
+        list.appendChild(li);
+      });
+      promoteArea.appendChild(list);
+      syncPromoteCount();
+    }
+
+    async function loadCandidates() {
+      promoteError.textContent = "";
+      promoteResult.textContent = "";
+      const fromClassId = fromSelect.value;
+      if (!fromClassId) {
+        promoteError.textContent = "Select the class to promote from.";
+        return;
+      }
+      promoteArea.setAttribute("aria-busy", "true");
+      promoteArea.textContent = "";
+      promoteArea.appendChild(el("p", "Loading students...", "state"));
+      try {
+        const data = await api("/api/admin/students/promote-candidates" +
+          buildQuery({ classId: fromClassId }));
+        renderCandidates(Array.isArray(data.items) ? data.items : [],
+          data.classLabel);
+      } catch (error) {
+        candidates = [];
+        promoteArea.textContent = "";
+        promoteArea.appendChild(errorBox(
+          `Could not load students: ${error.message}`, loadCandidates));
+        syncPromoteCount();
+      } finally {
+        promoteArea.setAttribute("aria-busy", "false");
+      }
+    }
+
+    document.getElementById("promote-load").addEventListener("click", loadCandidates);
+    fromSelect.addEventListener("change", loadCandidates);
+    document.getElementById("promote-all").addEventListener("click", () => {
+      promoteArea.querySelectorAll('input[type="checkbox"]')
+        .forEach((box) => { box.checked = true; });
+      syncPromoteCount();
+    });
+    document.getElementById("promote-none").addEventListener("click", () => {
+      promoteArea.querySelectorAll('input[type="checkbox"]')
+        .forEach((box) => { box.checked = false; });
+      syncPromoteCount();
+    });
+
+    function showConflicts(conflicts) {
+      promoteResult.textContent = "";
+      const box = banner(
+        "Promotion stopped because of these conflicts. Nothing was changed:",
+        "error");
+      const list = el("ul", null, "warning-list");
+      conflicts.forEach((conflict) => {
+        list.appendChild(el("li", typeof conflict === "string"
+          ? conflict
+          : formatAuditDetails({ details: conflict })));
+      });
+      box.appendChild(list);
+      promoteResult.appendChild(box);
+    }
+
+    promoteSubmit.addEventListener("click", async () => {
+      promoteError.textContent = "";
+      const fromClassId = Number(fromSelect.value);
+      const toClassId = Number(toSelect.value);
+      const studentIds = selectedCandidateIds();
+      const rollMode = document.querySelector(
+        'input[name="rollMode"]:checked').value;
+      if (!fromClassId || !toClassId) {
+        promoteError.textContent = "Select both the from class and the to class.";
+        return;
+      }
+      if (fromClassId === toClassId) {
+        promoteError.textContent =
+          "The to class must be different from the from class.";
+        toSelect.focus();
+        return;
+      }
+      if (!studentIds.length) {
+        promoteError.textContent = "Select at least one student to promote.";
+        return;
+      }
+      const fromText = fromSelect.options[fromSelect.selectedIndex].textContent;
+      const toText = toSelect.options[toSelect.selectedIndex].textContent;
+      const confirmed = await confirmDialog({
+        title: "Promote these students?",
+        message: `${studentIds.length} student(s) will move from ${fromText} ` +
+          `to ${toText}. Roll numbers: ` +
+          (rollMode === "keep"
+            ? "keep current roll numbers."
+            : "resequence 1, 2, 3... in list order."),
+        confirmLabel: "Promote Students",
+      });
+      if (!confirmed) return;
+      setButtonBusy(promoteSubmit, true, "Promoting...");
+      try {
+        const data = await api("/api/admin/students/promote", {
+          method: "POST",
+          body: { fromClassId, toClassId, studentIds, rollMode },
+        });
+        promoteResult.textContent = "";
+        const box = banner(
+          data.message || `Promoted ${data.promoted ?? studentIds.length} student(s).`,
+          "success");
+        const moved = Array.isArray(data.students) ? data.students : [];
+        if (moved.length) {
+          const list = el("ul", null, "warning-list");
+          moved.forEach((item) => {
+            list.appendChild(el("li",
+              `${item.studentName || "Student"}: roll ` +
+              `${item.oldRollNumber ?? "-"} -> ${item.newRollNumber ?? "-"}`));
+          });
+          box.appendChild(list);
+        }
+        promoteResult.appendChild(box);
+        showSuccess(data.message ||
+          `Promoted ${data.promoted ?? studentIds.length} student(s).`);
+        await loadCandidates();
+        // loadCandidates clears the result area; restore the summary.
+        promoteResult.textContent = "";
+        promoteResult.appendChild(box);
+      } catch (error) {
+        const conflicts = error.data && error.data.conflicts;
+        if (Array.isArray(conflicts) && conflicts.length) {
+          showConflicts(conflicts);
+        } else {
+          promoteResult.textContent = "";
+          promoteResult.appendChild(errorBox(
+            `Promotion failed: ${error.message}`));
+        }
+        showError(error.message);
+      } finally {
+        setButtonBusy(promoteSubmit, false);
+        syncPromoteCount();
+      }
+    });
+
+    async function loadPromoteClasses() {
+      let items = null;
+      try {
+        const meta = await api("/api/admin/reports/meta");
+        const classes = Array.isArray(meta.classes) ? meta.classes : [];
+        if (classes.length) {
+          items = classes.map((item) => ({
+            value: item.id,
+            label: `${item.label || item.classLabel || item.id}` +
+              `${item.academicYear ? ` (${item.academicYear})` : ""}`,
+          }));
+        }
+      } catch {
+        items = null; // fall back to the classes endpoint below
+      }
+      if (!items) {
+        const classes = await fetchAll("/api/admin/classes");
+        items = classes.map((item) => ({
+          value: item.id,
+          label: `${item.className || item.name}` +
+            `${item.academicYear ? ` (${item.academicYear})` : ""}`,
+        }));
+      }
+      fillSelect(fromSelect, items, { placeholder: "Select a class" });
+      fillSelect(toSelect, items, { placeholder: "Select a class" });
+      if (items.length) {
+        fromSelect.value = String(items[0].value);
+        if (items.length > 1) toSelect.value = String(items[1].value);
+        await loadCandidates();
+      } else {
+        promoteArea.textContent = "";
+        promoteArea.appendChild(el("p",
+          "No classes exist yet. Create classes before promoting students.",
+          "empty-state"));
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Import & Promote", "import-promote");
+        if (!user) return;
+        await loadPromoteClasses();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

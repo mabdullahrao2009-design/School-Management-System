@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quizzes - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/teacher.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Quizzes</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Teacher portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="quiz-form-heading">
+          <h2 id="quiz-form-heading">Add Quiz</h2>
+          <p class="section-note">
+            Schedule a quiz for one of your assigned classes. Upcoming
+            quizzes also appear as reminders on your home page.
+          </p>
+          <form id="quiz-form" novalidate>
+            <div class="error-summary" id="quiz-error-summary"
+                 tabindex="-1" role="alert" hidden></div>
+            <div class="form-grid">
+              <div id="form-class-slot">
+                <div class="field class-field">
+                  <span class="field-label">Class</span>
+                  <p class="class-static">Loading your classes...</p>
+                </div>
+              </div>
+              <div class="field">
+                <label for="quiz-subject">Subject <span class="required-mark" aria-hidden="true">*</span></label>
+                <select id="quiz-subject" aria-describedby="quiz-subject-error"></select>
+                <p class="field-error" id="quiz-subject-error"></p>
+              </div>
+              <div class="field">
+                <label for="quiz-date">Quiz date <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="date" id="quiz-date" name="date" required
+                       aria-describedby="quiz-date-hint quiz-date-error">
+                <p class="field-hint" id="quiz-date-hint">Today or a later date.</p>
+                <p class="field-error" id="quiz-date-error"></p>
+              </div>
+              <div class="field">
+                <label for="quiz-total">Total marks <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="number" id="quiz-total" name="totalMarks" min="0" step="any"
+                       inputmode="decimal" aria-describedby="quiz-total-error">
+                <p class="field-error" id="quiz-total-error"></p>
+              </div>
+              <div class="field field--wide">
+                <label for="quiz-topic">Topic <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="text" id="quiz-topic" name="topic" required maxlength="200"
+                       autocomplete="off" placeholder="For example: Chapter 4 - Fractions"
+                       aria-describedby="quiz-topic-error">
+                <p class="field-error" id="quiz-topic-error"></p>
+              </div>
+            </div>
+            <div id="controls-message"></div>
+            <div class="form-actions">
+              <button type="submit" id="save-quiz" disabled>Add Quiz</button>
+              <button type="button" class="button-secondary" id="cancel-edit" hidden>Cancel editing</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="quiz-list-heading">
+          <h2 id="quiz-list-heading">Quizzes</h2>
+          <div class="toolbar">
+            <div id="filter-class-slot"></div>
+          </div>
+          <div class="teacher-table-wrap table-wrap" id="quiz-table-wrap" aria-busy="true">
+            <table>
+              <caption>Quizzes for your assigned classes, upcoming first</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Topic</th>
+                  <th scope="col">Total marks</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="quiz-body">
+                <tr><td colspan="7"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/teacher.js"></script>
+  <script>
+    const subjectSelect = document.getElementById("quiz-subject");
+    const dateInput = document.getElementById("quiz-date");
+    const topicInput = document.getElementById("quiz-topic");
+    const totalInput = document.getElementById("quiz-total");
+    const saveButton = document.getElementById("save-quiz");
+    const cancelEditButton = document.getElementById("cancel-edit");
+    const tbody = document.getElementById("quiz-body");
+    const tableWrap = document.getElementById("quiz-table-wrap");
+    const errorSummary = document.getElementById("quiz-error-summary");
+
+    let assignedClasses = [];
+    let quizzes = [];
+    let formClassSelector = null;   // specific class for the form
+    let filterClassId = null;       // null = all my classes (list only)
+    let editingQuiz = null;
+
+    const formClassId = () => (formClassSelector ? formClassSelector.getValue() : null);
+    const formClass = () =>
+      assignedClasses.find((cls) => Number(cls.id) === formClassId()) || null;
+
+    function showFormError(message) {
+      errorSummary.hidden = false;
+      errorSummary.textContent = message;
+      errorSummary.focus();
+    }
+    function clearFormErrors() {
+      errorSummary.hidden = true;
+      errorSummary.textContent = "";
+      setFieldError(subjectSelect, document.getElementById("quiz-subject-error"), "");
+      setFieldError(dateInput, document.getElementById("quiz-date-error"), "");
+      setFieldError(topicInput, document.getElementById("quiz-topic-error"), "");
+      setFieldError(totalInput, document.getElementById("quiz-total-error"), "");
+    }
+
+    function updateSubjects(selected) {
+      const subjects = classSubjects(formClass());
+      fillSelect(subjectSelect, subjects, {
+        selectedId: selected,
+        placeholder: subjects.length ? undefined : "No subjects taught in this class",
+        labelOf: subjectLabel,
+      });
+      subjectSelect.disabled = !subjects.length;
+      saveButton.disabled = !assignedClasses.length || !subjects.length;
+    }
+
+    // List filter is separate from the form class: with more than
+    // one assigned class it offers "All my classes"; with exactly
+    // one class there is no dropdown anywhere on the page.
+    function renderFilter() {
+      const slot = document.getElementById("filter-class-slot");
+      slot.textContent = "";
+      if (!assignedClasses.length) return;
+      if (!shouldShowClassDropdown(assignedClasses)) {
+        const field = el("div", null, "field class-field");
+        field.appendChild(el("span", "Showing quizzes for", "field-label"));
+        const value = el("p", null, "class-static");
+        value.appendChild(el("strong", classLabel(assignedClasses[0])));
+        field.appendChild(value);
+        slot.appendChild(field);
+        return;
+      }
+      const field = el("div", null, "field");
+      const label = el("label", "Show quizzes for");
+      label.htmlFor = "quiz-filter-class";
+      field.appendChild(label);
+      const select = document.createElement("select");
+      select.id = "quiz-filter-class";
+      fillSelect(select, assignedClasses, {
+        allLabel: "All my classes",
+        selectedId: filterClassId,
+        labelOf: (cls) => classLabel(cls),
+      });
+      select.addEventListener("change", async () => {
+        filterClassId = select.value ? Number(select.value) : null;
+        await loadQuizzes();
+      });
+      field.appendChild(select);
+      slot.appendChild(field);
+    }
+
+    function renderFormClass(selectedId) {
+      formClassSelector = renderClassSelector(
+        document.getElementById("form-class-slot"), assignedClasses, {
+          id: "quiz-class",
+          label: "Class",
+          selectedId,
+          emptyText: "No class assigned.",
+          onChange: () => updateSubjects(),
+        });
+    }
+
+    function isPast(quiz) {
+      if (typeof quiz.isPast === "boolean") return quiz.isPast;
+      return String(quiz.quizDate || "").slice(0, 10) < pakistanToday();
+    }
+
+    function renderQuizzes() {
+      if (!quizzes.length) {
+        tableStateRow(tbody, 7, "empty",
+          "No quizzes yet. Add one with the form above.");
+        return;
+      }
+      const sorted = [...quizzes].sort((a, b) => {
+        const pastA = isPast(a);
+        const pastB = isPast(b);
+        if (pastA !== pastB) return pastA ? 1 : -1; // upcoming first
+        const dateA = String(a.quizDate || "");
+        const dateB = String(b.quizDate || "");
+        return pastA ? dateB.localeCompare(dateA) : dateA.localeCompare(dateB);
+      });
+      tbody.textContent = "";
+      sorted.forEach((quiz) => {
+        const past = isPast(quiz);
+        const row = document.createElement("tr");
+        if (past) row.className = "row--muted";
+        row.appendChild(el("td", formatDateLong(quiz.quizDate)));
+        row.appendChild(el("td", quiz.subjectName || "-"));
+        row.appendChild(el("td", quiz.topic || "-"));
+        row.appendChild(el("td", quiz.totalMarks ?? "-"));
+        row.appendChild(el("td", quiz.classLabel || "-"));
+        const statusCell = document.createElement("td");
+        statusCell.appendChild(past ? badge("Past", "inactive") : badge("Upcoming", "active"));
+        row.appendChild(statusCell);
+
+        const actionsCell = document.createElement("td");
+        if (quiz.isOwn) {
+          const wrap = el("div", null, "row-actions");
+          const edit = el("button", "Edit", "button-small button-secondary");
+          edit.type = "button";
+          edit.setAttribute("aria-label",
+            `Edit ${quiz.subjectName || ""} quiz on ${formatDate(quiz.quizDate)}`);
+          edit.addEventListener("click", () => startEdit(quiz));
+          const remove = el("button", "Delete", "button-small button-danger");
+          remove.type = "button";
+          remove.setAttribute("aria-label",
+            `Delete ${quiz.subjectName || ""} quiz on ${formatDate(quiz.quizDate)}`);
+          remove.addEventListener("click", () => deleteQuiz(quiz, remove));
+          wrap.append(edit, remove);
+          actionsCell.appendChild(wrap);
+        } else {
+          actionsCell.appendChild(el("span", "By another teacher", "muted"));
+        }
+        row.appendChild(actionsCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    async function loadQuizzes() {
+      tableWrap.setAttribute("aria-busy", "true");
+      tableStateRow(tbody, 7, "loading", "Loading quizzes...");
+      try {
+        const data = await api("/api/teacher/quizzes" +
+          buildQuery({ classId: filterClassId || undefined }));
+        if (Array.isArray(data.classes) && data.classes.length) {
+          assignedClasses = data.classes;
+        }
+        quizzes = Array.isArray(data.quizzes) ? data.quizzes : [];
+        renderQuizzes();
+      } catch (error) {
+        tableStateRow(tbody, 7, "error",
+          `Could not load quizzes: ${error.message}`, () => loadQuizzes());
+        showError(error.message);
+      } finally {
+        tableWrap.setAttribute("aria-busy", "false");
+      }
+    }
+
+    function setMode(quiz) {
+      editingQuiz = quiz;
+      document.getElementById("quiz-form-heading").textContent =
+        quiz ? "Edit Quiz" : "Add Quiz";
+      saveButton.textContent = quiz ? "Update Quiz" : "Add Quiz";
+      cancelEditButton.hidden = !quiz;
+    }
+
+    function resetForm() {
+      setMode(null);
+      dateInput.value = "";
+      topicInput.value = "";
+      totalInput.value = "";
+      clearFormErrors();
+    }
+    cancelEditButton.addEventListener("click", resetForm);
+
+    function startEdit(quiz) {
+      clearFormErrors();
+      renderFormClass(quiz.classId);
+      updateSubjects(quiz.subjectId);
+      dateInput.value = String(quiz.quizDate || "").slice(0, 10);
+      topicInput.value = quiz.topic || "";
+      totalInput.value = quiz.totalMarks ?? "";
+      setMode(quiz);
+      document.getElementById("quiz-form-heading").scrollIntoView({ block: "nearest" });
+      topicInput.focus();
+    }
+
+    async function deleteQuiz(quiz, button) {
+      const confirmed = await confirmDialog({
+        title: "Delete this quiz?",
+        message: `${quiz.subjectName || "Quiz"} for ${quiz.classLabel || "the class"} ` +
+          `on ${formatDateLong(quiz.quizDate)}` +
+          `${quiz.topic ? ` (${quiz.topic})` : ""} will be deleted. This cannot be undone.`,
+        confirmLabel: "Delete Quiz",
+        danger: true,
+      });
+      if (!confirmed) return;
+      setButtonBusy(button, true, "Deleting...");
+      try {
+        const data = await api(`/api/teacher/quizzes/${encodeURIComponent(quiz.id)}`,
+          { method: "DELETE" });
+        showSuccess(data.message || "Quiz deleted.");
+        if (editingQuiz && Number(editingQuiz.id) === Number(quiz.id)) resetForm();
+        await loadQuizzes();
+      } catch (error) {
+        setButtonBusy(button, false);
+        showError(`Could not delete the quiz: ${error.message}`);
+      }
+    }
+
+    document.getElementById("quiz-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearFormErrors();
+      const classId = formClassId();
+      const subjectId = subjectSelect.value ? Number(subjectSelect.value) : null;
+      const date = dateInput.value;
+      const topic = topicInput.value.trim();
+      const totalMarks = totalInput.value === "" ? NaN : Number(totalInput.value);
+      let valid = true;
+      if (!classId) {
+        showFormError("You need an assigned class before you can add a quiz.");
+        return;
+      }
+      if (!subjectId) {
+        setFieldError(subjectSelect, document.getElementById("quiz-subject-error"),
+          "Select a subject.");
+        valid = false;
+      }
+      if (!date) {
+        setFieldError(dateInput, document.getElementById("quiz-date-error"),
+          "Choose the quiz date.");
+        valid = false;
+      } else if (date < pakistanToday() &&
+          !(editingQuiz && String(editingQuiz.quizDate).slice(0, 10) === date)) {
+        setFieldError(dateInput, document.getElementById("quiz-date-error"),
+          "Quiz date cannot be in the past.");
+        valid = false;
+      }
+      if (!topic) {
+        setFieldError(topicInput, document.getElementById("quiz-topic-error"),
+          "Write the quiz topic.");
+        valid = false;
+      }
+      if (!Number.isFinite(totalMarks) || totalMarks <= 0) {
+        setFieldError(totalInput, document.getElementById("quiz-total-error"),
+          "Total marks must be more than 0.");
+        valid = false;
+      }
+      if (!valid) {
+        showFormError("Please fix the fields marked below and try again.");
+        return;
+      }
+
+      setButtonBusy(saveButton, true, "Saving...");
+      try {
+        if (editingQuiz) {
+          await api(`/api/teacher/quizzes/${encodeURIComponent(editingQuiz.id)}`, {
+            method: "PUT",
+            body: { classId, subjectId, date, topic, totalMarks },
+          });
+          showSuccess(`Quiz updated for ${classLabel(formClass())} on ${formatDate(date)}.`);
+        } else {
+          await api("/api/teacher/quizzes", {
+            method: "POST",
+            body: { classId, subjectId, date, topic, totalMarks },
+          });
+          showSuccess(`Quiz added for ${classLabel(formClass())} on ${formatDate(date)}.`);
+        }
+        setButtonBusy(saveButton, false);
+        resetForm();
+        await loadQuizzes();
+      } catch (error) {
+        setButtonBusy(saveButton, false);
+        showFormError(error.message);
+        showError(error.message);
+      }
+    });
+
+    async function initQuizzes() {
+      dateInput.min = pakistanToday();
+      const data = await api("/api/teacher/quizzes");
+      assignedClasses = Array.isArray(data.classes) ? data.classes : [];
+      quizzes = Array.isArray(data.quizzes) ? data.quizzes : [];
+
+      renderFormClass();
+      renderFilter();
+      updateSubjects();
+
+      const messageArea = document.getElementById("controls-message");
+      if (!assignedClasses.length) {
+        messageArea.appendChild(banner(
+          "You are not assigned to any class yet, so you cannot add a quiz. " +
+          "Ask the Admin to assign you a class.", "warning"));
+        dateInput.disabled = true;
+        topicInput.disabled = true;
+        totalInput.disabled = true;
+        saveButton.disabled = true;
+      }
+      renderQuizzes();
+      tableWrap.setAttribute("aria-busy", "false");
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initTeacherPage("Quizzes", "quizzes");
+        if (!user) return;
+        await initQuizzes();
+      } catch (error) {
+        tableWrap.setAttribute("aria-busy", "false");
+        tableStateRow(tbody, 7, "error",
+          `Could not load quizzes: ${error.message}`,
+          () => window.location.reload());
+        showError(error.message);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

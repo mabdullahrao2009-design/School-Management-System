@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login - School Management System</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-split">
+      <!-- Desktop: plum school panel. Phones: hidden, card only. -->
+      <section class="auth-panel" aria-hidden="true">
+        <div class="brand">
+          <span class="brand-mark">S</span>
+          <span>School Management<br>System</span>
+        </div>
+        <h2>One login for the whole school.</h2>
+        <p>Admin, teachers and students sign in here with the Login ID
+          given by the school office. The system opens the right
+          portal for your account.</p>
+        <ul>
+          <li>Attendance, results and timetables in one place</li>
+          <li>Homework diary and announcements for every class</li>
+          <li>Fee status and vouchers for parents and students</li>
+        </ul>
+      </section>
+
+      <div class="auth-form-side">
+        <section class="auth-card" aria-labelledby="login-heading">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">S</span>
+            <span>School Management<br>System</span>
+          </div>
+
+          <h1 id="login-heading">Login</h1>
+          <p class="muted">Enter your Login ID and password. Accounts are
+            created by the school admin; there is no registration.</p>
+
+          <div id="form-error" class="form-error" role="alert" tabindex="-1" hidden></div>
+
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label for="login-id">Login ID</label>
+              <input id="login-id" name="loginId" type="text" autocomplete="username"
+                     aria-describedby="login-id-error" required>
+              <p id="login-id-error" class="field-error" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="password-row">
+                <input id="password" name="password" type="password"
+                       autocomplete="current-password"
+                       aria-describedby="password-error" required>
+                <button type="button" class="toggle-password" id="toggle-password"
+                        aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <p id="password-error" class="field-error" hidden></p>
+            </div>
+
+            <button type="submit" class="submit-button" id="login-button">Login</button>
+          </form>
+
+          <p class="muted" style="margin-top: 16px">
+            Forgot your password? Please contact the school office to reset it.
+          </p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const form = document.getElementById("login-form");
+    const loginIdInput = document.getElementById("login-id");
+    const passwordInput = document.getElementById("password");
+    const loginButton = document.getElementById("login-button");
+    const formError = document.getElementById("form-error");
+
+    const toggle = document.getElementById("toggle-password");
+    toggle.addEventListener("click", () => {
+      const show = passwordInput.type === "password";
+      passwordInput.type = show ? "text" : "password";
+      toggle.textContent = show ? "Hide" : "Show";
+      toggle.setAttribute("aria-pressed", String(show));
+      toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      passwordInput.focus();
+    });
+
+    function setFieldError(input, errorId, message) {
+      const box = document.getElementById(errorId);
+      box.textContent = message;
+      box.hidden = !message;
+      input.setAttribute("aria-invalid", message ? "true" : "false");
+    }
+
+    function clearErrors() {
+      formError.hidden = true;
+      formError.textContent = "";
+      setFieldError(loginIdInput, "login-id-error", "");
+      setFieldError(passwordInput, "password-error", "");
+    }
+
+    function showFormError(message) {
+      formError.textContent = message;
+      formError.hidden = false;
+      formError.focus();
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearErrors();
+
+      const loginId = loginIdInput.value.trim();
+      const password = passwordInput.value;
+      let valid = true;
+      if (!loginId) {
+        setFieldError(loginIdInput, "login-id-error", "Please enter your Login ID.");
+        valid = false;
+      }
+      if (!password) {
+        setFieldError(passwordInput, "password-error", "Please enter your password.");
+        valid = false;
+      }
+      if (!valid) {
+        showFormError("Please fix the highlighted fields.");
+        return;
+      }
+
+      loginButton.disabled = true;
+      loginButton.textContent = "Logging in...";
+      try {
+        // Only Login ID + password: the server finds the role.
+        const user = await api("/api/auth/login", {
+          method: "POST",
+          body: { loginId, password },
+          redirectOn401: false,
+        });
+        loginButton.textContent = "Login successful";
+        redirectAfterLogin(user);
+      } catch (error) {
+        // Keep the Login ID typed; clear only the password.
+        passwordInput.value = "";
+        showFormError(error.message);
+        loginButton.disabled = false;
+        loginButton.textContent = "Login";
+      }
+    });
+
+    // Already logged in? Go straight to the right portal (or to the
+    // forced password change). A 401 simply means: stay here.
+    (async () => {
+      try {
+        const user = await getMe();
+        if (user) redirectAfterLogin(user);
+      } catch {
+        showFormError("Could not check the server. Is the database connected? " +
+          "You can still try to log in.");
+      }
+    })();
+  </script>
+</body>
+</html>

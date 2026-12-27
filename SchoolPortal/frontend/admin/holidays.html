@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Holidays - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Holidays</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="add-holiday-heading">
+          <h2 id="add-holiday-heading">Add School-Wide Holiday</h2>
+          <p class="section-note">
+            A school-wide holiday applies to every class: attendance
+            cannot be marked that day and students see it on their
+            attendance calendar.
+          </p>
+          <form id="holiday-form" novalidate>
+            <div class="error-summary" data-error-summary tabindex="-1" role="alert" hidden></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="holiday-date">Date <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="date" id="holiday-date" name="date"
+                       aria-describedby="holiday-form-date-error">
+                <p class="field-error" id="holiday-form-date-error" data-error-for="date"></p>
+              </div>
+              <div class="field">
+                <label for="holiday-title">Title <span class="required-mark" aria-hidden="true">*</span></label>
+                <input type="text" id="holiday-title" name="title" maxlength="150"
+                       autocomplete="off" placeholder="For example: Eid Holiday"
+                       aria-describedby="holiday-form-title-error">
+                <p class="field-error" id="holiday-form-title-error" data-error-for="title"></p>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" id="holiday-submit">Add Holiday</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="admin-section" aria-labelledby="holidays-heading">
+          <div class="section-head">
+            <h2 id="holidays-heading">All Holidays</h2>
+            <button type="button" class="button-secondary" id="reload-holidays">Reload</button>
+          </div>
+          <p class="section-note">
+            School-wide holidays and class holidays set by teachers.
+            Past holidays are shown muted.
+          </p>
+          <div class="toolbar">
+            <div class="field">
+              <label for="holiday-search">Search holidays</label>
+              <input type="search" id="holiday-search"
+                     placeholder="Title or class, for example Eid or 8-A">
+            </div>
+          </div>
+          <div class="admin-table-wrap table-wrap" id="holidays-wrap" aria-busy="true">
+            <table>
+              <caption>Holiday records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Scope</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="holidays-body">
+                <tr><td colspan="4"><div class="table-state" role="status"><p>Loading...</p></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    const tbody = document.getElementById("holidays-body");
+    const wrap = document.getElementById("holidays-wrap");
+    const form = document.getElementById("holiday-form");
+
+    function isPast(dateValue) {
+      return String(dateValue || "").slice(0, 10) < pakistanToday();
+    }
+
+    function renderHolidays(items) {
+      tbody.textContent = "";
+      if (!items.length) {
+        tableStateRow(tbody, 4, "empty",
+          "No holidays yet. Add a school-wide holiday above.");
+        return;
+      }
+      items.forEach((item) => {
+        const row = document.createElement("tr");
+        if (isPast(item.date)) row.className = "row--muted";
+        const dateCell = el("td", formatDate(item.date));
+        if (isPast(item.date)) {
+          dateCell.appendChild(document.createTextNode(" "));
+          dateCell.appendChild(badge("Past", "inactive"));
+        }
+        row.appendChild(dateCell);
+        row.appendChild(el("td", item.title || "-"));
+        const scopeCell = document.createElement("td");
+        scopeCell.appendChild(scopeBadge(item));
+        row.appendChild(scopeCell);
+        const buttons = [];
+        if (item.canDelete !== false) {
+          buttons.push(actionButton("Delete",
+            `Delete holiday ${item.title || ""} on ${formatDate(item.date)}`,
+            () => deleteHoliday(item), "button-danger"));
+        }
+        row.appendChild(actionsCell(buttons));
+        tbody.appendChild(row);
+      });
+    }
+
+    async function loadHolidays() {
+      wrap.setAttribute("aria-busy", "true");
+      tableStateRow(tbody, 4, "loading", "Loading holidays...");
+      try {
+        const search = document.getElementById("holiday-search").value.trim();
+        const data = await api("/api/admin/holidays" + buildQuery({ search }));
+        renderHolidays(Array.isArray(data.items) ? data.items : []);
+      } catch (error) {
+        tableStateRow(tbody, 4, "error",
+          `Could not load holidays: ${error.message}`, loadHolidays);
+      } finally {
+        wrap.setAttribute("aria-busy", "false");
+      }
+    }
+
+    async function deleteHoliday(item) {
+      const scopeText = item.classLabel
+        ? `for class ${item.classLabel}` : "for the whole school";
+      const confirmed = await confirmDialog({
+        title: "Delete this holiday?",
+        message: `"${item.title || "Holiday"}" on ${formatDate(item.date)} ` +
+          `(${scopeText}) will be removed. Attendance can be marked on ` +
+          "that day again. This cannot be undone.",
+        confirmLabel: "Delete Holiday",
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        const data = await api(`/api/admin/holidays/${encodeURIComponent(item.id)}`,
+          { method: "DELETE" });
+        showSuccess(data.message || "Holiday deleted.");
+        await loadHolidays();
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const values = formValues(form, ["date", "title"]);
+      const errors = {};
+      if (!values.date) errors.date = "Select the holiday date.";
+      if (!values.title) errors.title = "Enter a holiday title.";
+      if (Object.keys(errors).length) {
+        showFormErrors(form, errors);
+        return;
+      }
+      clearFormErrors(form);
+      const submit = document.getElementById("holiday-submit");
+      setButtonBusy(submit, true, "Adding...");
+      try {
+        const data = await api("/api/admin/holidays", {
+          method: "POST",
+          body: { date: values.date, title: values.title },
+        });
+        form.reset();
+        showSuccess(data.message || "School-wide holiday added.");
+        await loadHolidays();
+      } catch (error) {
+        showFormServerError(form, error.message);
+      } finally {
+        setButtonBusy(submit, false);
+      }
+    });
+
+    document.getElementById("reload-holidays")
+      .addEventListener("click", loadHolidays);
+    let holidaySearchTimer = null;
+    document.getElementById("holiday-search").addEventListener("input", () => {
+      clearTimeout(holidaySearchTimer);
+      holidaySearchTimer = setTimeout(loadHolidays, 300);
+    });
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Holidays", "holidays");
+        if (!user) return;
+        await loadHolidays();
+      } catch (error) {
+        showAdminPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

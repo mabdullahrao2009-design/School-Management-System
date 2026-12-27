@@ -1,0 +1,10 @@
+# Local settings and build output - never commit these.
+SchoolPortal/config.json
+.vs/
+x64/
+SchoolPortal/x64/
+*.user
+*.suo
+# Uploaded timetable PDFs (keep the empty folder)
+SchoolPortal/uploads/*
+!SchoolPortal/uploads/.gitkeep

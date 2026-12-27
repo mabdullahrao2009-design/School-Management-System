@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timetable - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Timetable</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Student portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="timetable-heading">
+          <div class="section-head"><h2 id="timetable-heading">Class Timetable</h2></div>
+          <div id="timetable-area" aria-busy="true">
+            <p class="state" role="status">Loading your timetable...</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/student.js"></script>
+  <!-- Local PDF libraries (no CDN): used when there is no official
+       timetable PDF and the grid PDF is generated in the browser. -->
+  <script src="../assets/vendor/jspdf.umd.min.js"></script>
+  <script src="../assets/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script>
+    const area = document.getElementById("timetable-area");
+
+    function renderTimetable(data) {
+      area.textContent = "";
+      const entries = Array.isArray(data.entries) ? data.entries : [];
+      const official = data.officialFile || null;
+      const grid = buildTimetableGrid(entries);
+
+      if (data.classLabel) {
+        area.appendChild(el("p", `Class ${data.classLabel}`, "section-note"));
+      }
+
+      if (!grid.periods.length && !official) {
+        area.appendChild(el("p",
+          "No published timetable yet. Your class timetable will " +
+          "appear here after it is published.", "empty-state"));
+        return;
+      }
+
+      if (grid.periods.length) {
+        const wrap = el("div", null, "timetable-wrap");
+        const table = el("table", null, "timetable-grid");
+        table.appendChild(el("caption",
+          `Weekly timetable${data.classLabel ? ` for class ${data.classLabel}` : ""}`));
+        const thead = el("thead");
+        const headRow = el("tr");
+        const periodHead = el("th", "Period", "period-col");
+        periodHead.scope = "col";
+        headRow.appendChild(periodHead);
+        WEEKDAY_NAMES.forEach((day) => {
+          const th = el("th", day);
+          th.scope = "col";
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = el("tbody");
+        grid.periods.forEach((period) => {
+          const row = el("tr");
+          const periodCell = el("th", null, "period-col");
+          periodCell.scope = "row";
+          periodCell.appendChild(document.createTextNode(`Period ${period.periodNumber}`));
+          if (period.startTime) {
+            periodCell.appendChild(el("span",
+              `${formatTime(period.startTime)}${period.endTime ? `-${formatTime(period.endTime)}` : ""}`,
+              "period-time"));
+          }
+          row.appendChild(periodCell);
+
+          [1, 2, 3, 4, 5].forEach((day) => {
+            const entry = grid.cell(period.periodNumber, day);
+            const cell = el("td");
+            if (!entry) {
+              const empty = el("div", "-", "timetable-cell timetable-cell--empty");
+              empty.setAttribute("aria-label",
+                `${WEEKDAY_NAMES[day - 1]} period ${period.periodNumber}: no lesson`);
+              cell.appendChild(empty);
+            } else if (String(entry.entryType || "").toLowerCase().includes("break")) {
+              const breakCell = el("div", null, "timetable-cell timetable-cell--break");
+              breakCell.appendChild(el("span", "Break", "cell-subject"));
+              cell.appendChild(breakCell);
+            } else {
+              const lesson = el("div", null, "timetable-cell");
+              lesson.appendChild(el("span", entry.subjectName || "Lesson", "cell-subject"));
+              if (entry.teacherName) {
+                lesson.appendChild(el("span", entry.teacherName, "cell-detail"));
+              }
+              if (entry.room) {
+                lesson.appendChild(el("span", `Room ${entry.room}`, "cell-detail"));
+              }
+              cell.appendChild(lesson);
+            }
+            row.appendChild(cell);
+          });
+          tbody.appendChild(row);
+        });
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        area.appendChild(wrap);
+      } else {
+        area.appendChild(el("p",
+          "The weekly grid is not published yet, but the official " +
+          "timetable PDF is available below.", "empty-state"));
+      }
+
+      const actions = el("div", null, "row-actions");
+      if (official && official.downloadUrl) {
+        // The school uploaded an official PDF: download that file
+        // directly instead of generating one.
+        const link = el("a", "Download Timetable (PDF)", "button-link button-accent");
+        link.href = official.downloadUrl;
+        if (official.originalFileName) link.setAttribute("download", official.originalFileName);
+        actions.appendChild(link);
+        area.appendChild(actions);
+        area.appendChild(el("p",
+          "This downloads the official timetable PDF uploaded by the school" +
+          (official.originalFileName ? ` (${official.originalFileName})` : "") + ".",
+          "section-note"));
+      } else if (grid.periods.length) {
+        const download = el("button", "Download Timetable (PDF)", "button-accent");
+        download.type = "button";
+        download.addEventListener("click", () => {
+          downloadTimetablePdf(data, (message) => showError(message));
+        });
+        actions.appendChild(download);
+        area.appendChild(actions);
+      }
+    }
+
+    async function loadTimetable() {
+      area.setAttribute("aria-busy", "true");
+      area.textContent = "";
+      area.appendChild(el("p", "Loading your timetable...", "state"));
+      try {
+        const data = await api("/api/student/timetable");
+        renderTimetable(data);
+      } catch (error) {
+        area.textContent = "";
+        area.appendChild(errorBox(
+          `Could not load your timetable: ${error.message}`,
+          () => loadTimetable()));
+      } finally {
+        area.setAttribute("aria-busy", "false");
+      }
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initStudentPage("Timetable", "timetable");
+        if (!user) return;
+        await loadTimetable();
+      } catch (error) {
+        showStudentPageError(error);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>

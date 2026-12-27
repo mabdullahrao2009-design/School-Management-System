@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timetable - School Management System</title>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="shell-main">
+      <header class="topbar">
+        <button type="button" class="menu-button" id="menu-button"
+                aria-label="Open navigation menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <h1 id="page-title">Timetable</h1>
+        <span class="topbar-user" id="topbar-user"></span>
+      </header>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Admin portal" hidden></nav>
+
+      <main class="content" id="content" aria-busy="true">
+        <section class="card" aria-labelledby="timetable-heading">
+          <h2 id="timetable-heading">Class Timetable</h2>
+          <p class="section-note">
+            Pick any class, then tap a cell to set its lesson or break.
+            <strong>Add Period</strong> adds an empty row; <strong>Add Break</strong>
+            adds a new row at the bottom already set as Break for every day.
+            Save a draft to keep working later, or Publish so students can
+            see the timetable. Teacher and class clashes are reported
+            before publishing.
+          </p>
+
+          <div class="toolbar">
+            <div class="field">
+              <label for="timetable-class">Class</label>
+              <select id="timetable-class">
+                <option value="">Loading classes...</option>
+              </select>
+            </div>
+            <button type="button" class="button-secondary" id="load-timetable" disabled>
+              Enter
+            </button>
+          </div>
+          <div id="controls-message"></div>
+
+          <div class="section-head">
+            <p class="table-count" id="timetable-status" aria-live="polite"></p>
+            <div class="row-actions">
+              <button type="button" class="button-secondary button-small" id="add-period" disabled>Add Period</button>
+              <button type="button" class="button-secondary button-small" id="add-break" disabled>Add Break</button>
+              <button type="button" class="button-secondary button-small" id="copy-monday" disabled>Copy Monday to other days</button>
+              <button type="button" class="button-danger button-small" id="clear-all" disabled>Clear all</button>
+            </div>
+          </div>
+
+          <div id="warning-area"></div>
+
+          <div class="timetable-wrap" id="timetable-wrap" aria-busy="true">
+            <p class="state" role="status">Loading timetable...</p>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="button-secondary" id="save-draft" disabled>Save Draft</button>
+            <button type="button" id="publish-timetable" disabled>Publish Timetable</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="official-heading">
+          <h2 id="official-heading">Official Timetable PDF</h2>
+          <p class="section-note">
+            Upload the school's official timetable PDF for this class
+            (PDF only, maximum 5 MB). When an official PDF exists,
+            students are offered it for download.
+          </p>
+          <div id="official-file-area" aria-live="polite">
+            <p class="muted">Loading...</p>
+          </div>
+          <div class="field">
+            <label for="official-file-input">Timetable PDF file</label>
+            <input type="file" id="official-file-input" accept=".pdf,application/pdf"
+                   aria-describedby="official-file-hint official-file-error">
+            <p class="field-hint" id="official-file-hint">PDF only, maximum 5 MB. Uploading replaces the current official PDF for this class.</p>
+            <p class="field-error" id="official-file-error" role="alert"></p>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="upload-official-file" disabled>Upload PDF</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="admin-dialog" id="cell-dialog" aria-labelledby="cell-dialog-title">
+    <form method="dialog" id="cell-form" novalidate>
+      <div class="dialog-body">
+        <h2 id="cell-dialog-title">Edit cell</h2>
+        <div class="error-summary" id="cell-error-summary"
+             tabindex="-1" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="cell-type">Entry type</label>
+            <select id="cell-type">
+              <option value="Lesson">Lesson</option>
+              <option value="Break">Break</option>
+            </select>
+          </div>
+          <div class="field" id="cell-subject-field">
+            <label for="cell-subject">Subject <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="cell-subject" aria-describedby="cell-subject-error"></select>
+            <p class="field-error" id="cell-subject-error"></p>
+          </div>
+          <div class="field" id="cell-teacher-field">
+            <label for="cell-teacher">Teacher <span class="required-mark" aria-hidden="true">*</span></label>
+            <select id="cell-teacher" aria-describedby="cell-teacher-error"></select>
+            <p class="field-error" id="cell-teacher-error"></p>
+          </div>
+          <div class="field">
+            <label for="cell-room">Room</label>
+            <input type="text" id="cell-room" maxlength="50" autocomplete="off"
+                   placeholder="For example: Room 12">
+          </div>
+          <div class="field">
+            <label for="cell-start">Start time <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="time" id="cell-start" aria-describedby="cell-time-error">
+          </div>
+          <div class="field">
+            <label for="cell-end">End time <span class="required-mark" aria-hidden="true">*</span></label>
+            <input type="time" id="cell-end" aria-describedby="cell-time-error">
+            <p class="field-error" id="cell-time-error"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button-danger" id="clear-cell">Clear cell</button>
+          <button type="button" class="button-secondary" id="cancel-cell">Cancel</button>
+          <button type="submit" id="save-cell">Save cell</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    // Admin timetable editor, adapted from the teacher timetable
+    // editor (same grid, cell dialog, draft/publish semantics and
+    // clash handling) with an always-visible class selector and the
+    // official PDF upload. The teacher page is unchanged.
+    const wrap = document.getElementById("timetable-wrap");
+    const statusLine = document.getElementById("timetable-status");
+    const warningArea = document.getElementById("warning-area");
+    const loadButton = document.getElementById("load-timetable");
+    const draftButton = document.getElementById("save-draft");
+    const publishButton = document.getElementById("publish-timetable");
+    const toolButtons = ["add-period", "add-break", "copy-monday", "clear-all"]
+      .map((id) => document.getElementById(id));
+    const dialog = document.getElementById("cell-dialog");
+    const cellType = document.getElementById("cell-type");
+    const cellSubject = document.getElementById("cell-subject");
+    const cellTeacher = document.getElementById("cell-teacher");
+    const cellRoom = document.getElementById("cell-room");
+    const cellStart = document.getElementById("cell-start");
+    const cellEnd = document.getElementById("cell-end");
+    const cellErrorSummary = document.getElementById("cell-error-summary");
+
+    let officialFile = null;
+    const classSelect = document.getElementById("timetable-class");
+    let currentClassId = null;
+    let currentClassLabel = "";
+    let timetableStatus = "None";   // Draft | Published | None
+    let entries = new Map();        // "day-period" -> entry
+    let periodCount = 6;
+    let subjects = [];
+    let teachers = [];
+    let dirty = false;
+    let editingCell = null;         // { dayOfWeek, periodNumber }
+
+    const keyOf = (day, period) => `${day}-${period}`;
+
+    // Sensible default: 45-minute periods from 08:00, 5 minutes apart.
+    function defaultTimes(period) {
+      const start = 8 * 60 + (period - 1) * 50;
+      return { startTime: minutesToTime(start), endTime: minutesToTime(start + 45) };
+    }
+
+    function normaliseEntry(entry) {
+      const type = String(entry.entryType || "Lesson").toLowerCase() === "break"
+        ? "Break" : "Lesson";
+      return {
+        dayOfWeek: Number(entry.dayOfWeek),
+        periodNumber: Number(entry.periodNumber),
+        entryType: type,
+        subjectId: entry.subjectId ?? null,
+        subjectName: entry.subjectName || "",
+        teacherId: entry.teacherId ?? null,
+        teacherName: entry.teacherName || "",
+        startTime: String(entry.startTime || "").slice(0, 5),
+        endTime: String(entry.endTime || "").slice(0, 5),
+        room: entry.room || "",
+      };
+    }
+
+    function setDirty(value) {
+      dirty = value;
+      renderStatus();
+    }
+
+    function renderStatus() {
+      statusLine.textContent = "";
+      if (!currentClassId) return;
+      statusLine.appendChild(el("span", `${currentClassLabel} timetable: `));
+      statusLine.appendChild(timetableStatus === "Published"
+        ? badge("Published", "active")
+        : timetableStatus === "Draft"
+          ? badge("Draft", "warning")
+          : badge("Not created yet", "inactive"));
+      if (dirty) {
+        statusLine.appendChild(document.createTextNode(" "));
+        statusLine.appendChild(badge("Unsaved changes", "orange"));
+      }
+    }
+
+    function setToolsEnabled(enabled) {
+      toolButtons.forEach((button) => { button.disabled = !enabled; });
+      draftButton.disabled = !enabled;
+      publishButton.disabled = !enabled;
+    }
+
+    function showWarnings(title, warnings, kind) {
+      warningArea.textContent = "";
+      if (!warnings || !warnings.length) return;
+      const box = el("div", null, `banner banner--${kind || "warning"}`);
+      box.setAttribute("role", kind === "error" ? "alert" : "status");
+      box.appendChild(el("p", title));
+      const list = el("ul", null, "warning-list");
+      warnings.forEach((warning) => {
+        const day = WEEKDAY_NAMES[Number(warning.dayOfWeek) - 1];
+        const message = warning.message || String(warning);
+        list.appendChild(el("li",
+          day && !message.startsWith(day) ? `${day}: ${message}` : message));
+      });
+      box.appendChild(list);
+      warningArea.appendChild(box);
+    }
+
+    function periodTimeLabel(period) {
+      for (let day = 1; day <= 5; day += 1) {
+        const entry = entries.get(keyOf(day, period));
+        if (entry && entry.startTime && entry.endTime) {
+          return `${entry.startTime}-${entry.endTime}`;
+        }
+      }
+      const defaults = defaultTimes(period);
+      return `${defaults.startTime}-${defaults.endTime}`;
+    }
+
+    function cellButton(day, period) {
+      const entry = entries.get(keyOf(day, period));
+      const dayName = WEEKDAY_NAMES[day - 1];
+      const button = el("button", null, "timetable-cell");
+      button.type = "button";
+      button.dataset.day = String(day);
+      button.dataset.period = String(period);
+      if (!entry) {
+        button.classList.add("timetable-cell--empty");
+        button.appendChild(el("span", "— Add", "cell-subject"));
+        button.setAttribute("aria-label", `Add entry for ${dayName}, period ${period}`);
+      } else if (entry.entryType === "Break") {
+        button.classList.add("timetable-cell--break");
+        button.appendChild(el("span", "Break", "cell-subject"));
+        button.appendChild(el("span", `${entry.startTime}-${entry.endTime}`, "cell-detail"));
+        button.setAttribute("aria-label",
+          `Edit break on ${dayName}, period ${period}, ${entry.startTime} to ${entry.endTime}`);
+      } else {
+        const subject = entry.subjectName ||
+          (subjects.find((item) => Number(item.id) === Number(entry.subjectId)) || {}).name ||
+          "Lesson";
+        const teacher = entry.teacherName ||
+          (() => { const t = teachers.find((item) => Number(item.id) === Number(entry.teacherId)) || {};
+            return t.fullName || t.name || ""; })() ||
+          "";
+        button.appendChild(el("span", subject, "cell-subject"));
+        if (teacher) button.appendChild(el("span", teacher, "cell-detail"));
+        button.appendChild(el("span",
+          `${entry.startTime}-${entry.endTime}${entry.room ? ` · ${entry.room}` : ""}`,
+          "cell-detail"));
+        button.setAttribute("aria-label",
+          `Edit ${subject} on ${dayName}, period ${period}`);
+      }
+      button.addEventListener("click", () => openCellEditor(day, period));
+      return button;
+    }
+
+    function renderGrid() {
+      wrap.textContent = "";
+      const table = el("table", null, "timetable-grid");
+      table.appendChild(el("caption",
+        `Weekly timetable for ${currentClassLabel}. Tap a cell to edit it.`));
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      const periodHead = el("th", "Period", "period-col");
+      periodHead.scope = "col";
+      headRow.appendChild(periodHead);
+      WEEKDAY_NAMES.forEach((day) => {
+        const th = el("th", day);
+        th.scope = "col";
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbodyEl = document.createElement("tbody");
+      for (let period = 1; period <= periodCount; period += 1) {
+        const row = document.createElement("tr");
+        const head = el("th", null, "period-col");
+        head.scope = "row";
+        head.appendChild(el("span", `Period ${period}`));
+        head.appendChild(el("span", periodTimeLabel(period), "period-time"));
+        row.appendChild(head);
+        for (let day = 1; day <= 5; day += 1) {
+          const cell = document.createElement("td");
+          cell.appendChild(cellButton(day, period));
+          row.appendChild(cell);
+        }
+        tbodyEl.appendChild(row);
+      }
+      table.appendChild(tbodyEl);
+      wrap.appendChild(table);
+      renderStatus();
+    }
+
+    // ----- Cell editor -----
+    function syncCellType() {
+      const isBreak = cellType.value === "Break";
+      document.getElementById("cell-subject-field").hidden = isBreak;
+      document.getElementById("cell-teacher-field").hidden = isBreak;
+      cellSubject.disabled = isBreak;
+      cellTeacher.disabled = isBreak;
+    }
+    cellType.addEventListener("change", syncCellType);
+
+    function openCellEditor(day, period) {
+      editingCell = { dayOfWeek: day, periodNumber: period };
+      const entry = entries.get(keyOf(day, period));
+      const defaults = defaultTimes(period);
+      document.getElementById("cell-dialog-title").textContent =
+        `${WEEKDAY_NAMES[day - 1]} - Period ${period}`;
+      cellErrorSummary.hidden = true;
+      setFieldError(cellSubject, document.getElementById("cell-subject-error"), "");
+      setFieldError(cellTeacher, document.getElementById("cell-teacher-error"), "");
+      setFieldError(cellStart, document.getElementById("cell-time-error"), "");
+
+      fillSelect(cellSubject, subjects.map((item) => ({
+        value: item.id, label: subjectLabel(item),
+      })), {
+        selectedValue: entry && entry.subjectId ? entry.subjectId : "",
+        placeholder: subjects.length ? "Select a subject" : "No subjects available",
+      });
+      fillSelect(cellTeacher, teachers.map((item) => ({
+        value: item.id, label: item.fullName || item.name || String(item.id),
+      })), {
+        selectedValue: entry && entry.teacherId ? entry.teacherId : "",
+        placeholder: teachers.length ? "Select a teacher" : "No teachers available",
+      });
+      cellType.value = entry ? entry.entryType : "Lesson";
+      cellRoom.value = entry ? entry.room : "";
+      cellStart.value = entry && entry.startTime ? entry.startTime : defaults.startTime;
+      cellEnd.value = entry && entry.endTime ? entry.endTime : defaults.endTime;
+      document.getElementById("clear-cell").hidden = !entry;
+      syncCellType();
+      openDialog(dialog, "#cell-type");
+    }
+
+    function closeCellEditor() {
+      closeDialog(dialog);
+      if (editingCell) {
+        const cell = wrap.querySelector(
+          `[data-day="${editingCell.dayOfWeek}"][data-period="${editingCell.periodNumber}"]`);
+        if (cell) cell.focus();
+      }
+    }
+    document.getElementById("cancel-cell").addEventListener("click", closeCellEditor);
+    dialog.addEventListener("close", () => {
+      // Escape (native close) also returns focus to the cell.
+      if (!editingCell) return;
+      const cell = wrap.querySelector(
+        `[data-day="${editingCell.dayOfWeek}"][data-period="${editingCell.periodNumber}"]`);
+      if (cell && document.activeElement === document.body) cell.focus();
+    });
+
+    document.getElementById("clear-cell").addEventListener("click", () => {
+      if (!editingCell) return;
+      entries.delete(keyOf(editingCell.dayOfWeek, editingCell.periodNumber));
+      setDirty(true);
+      renderGrid();
+      closeCellEditor();
+    });
+
+    document.getElementById("cell-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!editingCell) return;
+      const isBreak = cellType.value === "Break";
+      let valid = true;
+      if (!isBreak && !cellSubject.value) {
+        setFieldError(cellSubject, document.getElementById("cell-subject-error"),
+          "Select a subject for this lesson.");
+        valid = false;
+      }
+      if (!isBreak && !cellTeacher.value) {
+        setFieldError(cellTeacher, document.getElementById("cell-teacher-error"),
+          "Select a teacher for this lesson.");
+        valid = false;
+      }
+      const start = timeToMinutes(cellStart.value);
+      const end = timeToMinutes(cellEnd.value);
+      if (start === null || end === null || end <= start) {
+        setFieldError(cellStart, document.getElementById("cell-time-error"),
+          "End time must be after start time.");
+        valid = false;
+      }
+      if (!valid) {
+        cellErrorSummary.hidden = false;
+        cellErrorSummary.textContent =
+          "Please fix the fields marked below. Your entries are kept.";
+        cellErrorSummary.focus();
+        return;
+      }
+      const subject = subjects.find((item) => Number(item.id) === Number(cellSubject.value));
+      const teacher = teachers.find((item) => Number(item.id) === Number(cellTeacher.value));
+      entries.set(keyOf(editingCell.dayOfWeek, editingCell.periodNumber), {
+        dayOfWeek: editingCell.dayOfWeek,
+        periodNumber: editingCell.periodNumber,
+        entryType: cellType.value,
+        subjectId: isBreak ? null : Number(cellSubject.value),
+        subjectName: isBreak ? "" : (subject ? subject.name : ""),
+        teacherId: isBreak ? null : Number(cellTeacher.value),
+        teacherName: isBreak ? "" : (teacher ? teacher.fullName : ""),
+        startTime: cellStart.value,
+        endTime: cellEnd.value,
+        room: cellRoom.value.trim(),
+      });
+      setDirty(true);
+      renderGrid();
+      closeCellEditor();
+    });
+
+    // ----- Grid tools -----
+    document.getElementById("add-period").addEventListener("click", () => {
+      periodCount += 1;
+      setDirty(true);
+      renderGrid();
+      showSuccess(`Period ${periodCount} added. Tap its cells to fill them.`);
+    });
+
+    document.getElementById("add-break").addEventListener("click", () => {
+      periodCount += 1;
+      const defaults = defaultTimes(periodCount);
+      for (let day = 1; day <= 5; day += 1) {
+        entries.set(keyOf(day, periodCount), {
+          dayOfWeek: day,
+          periodNumber: periodCount,
+          entryType: "Break",
+          subjectId: null, subjectName: "",
+          teacherId: null, teacherName: "",
+          startTime: defaults.startTime,
+          endTime: defaults.endTime,
+          room: "",
+        });
+      }
+      setDirty(true);
+      renderGrid();
+      showSuccess(
+        `Break row added as period ${periodCount} (${defaults.startTime}-${defaults.endTime}). ` +
+        "Edit any day's cell if its break time differs.");
+    });
+
+    document.getElementById("copy-monday").addEventListener("click", async () => {
+      const monday = [...entries.values()].filter((entry) => entry.dayOfWeek === 1);
+      if (!monday.length) {
+        showError("Monday is empty, so there is nothing to copy.");
+        return;
+      }
+      const confirmed = await confirmDialog({
+        title: "Copy Monday to other days?",
+        message: "Tuesday to Friday will be overwritten with Monday's entries. " +
+          "This cannot be undone.",
+        confirmLabel: "Copy Monday",
+        danger: true,
+      });
+      if (!confirmed) return;
+      for (let day = 2; day <= 5; day += 1) {
+        [...entries.keys()]
+          .filter((key) => key.startsWith(`${day}-`))
+          .forEach((key) => entries.delete(key));
+        monday.forEach((entry) => {
+          entries.set(keyOf(day, entry.periodNumber), { ...entry, dayOfWeek: day });
+        });
+      }
+      setDirty(true);
+      renderGrid();
+      showSuccess("Monday copied to Tuesday-Friday.");
+    });
+
+    document.getElementById("clear-all").addEventListener("click", async () => {
+      if (!entries.size) {
+        showError("The timetable is already empty.");
+        return;
+      }
+      const confirmed = await confirmDialog({
+        title: "Clear the whole timetable?",
+        message: `All ${entries.size} entries for ${currentClassLabel} will be removed ` +
+          "from the grid. Nothing is saved until you press Save Draft or Publish.",
+        confirmLabel: "Clear all",
+        danger: true,
+      });
+      if (!confirmed) return;
+      entries.clear();
+      periodCount = Math.max(6, periodCount);
+      setDirty(true);
+      renderGrid();
+      showSuccess("Timetable cleared. Save a draft or publish to keep this change.");
+    });
+
+    // ----- Load / save -----
+    async function confirmDiscardIfDirty(actionText) {
+      if (!dirty) return true;
+      return confirmDialog({
+        title: "Discard unsaved changes?",
+        message: `You have unsaved timetable changes. ${actionText} will discard them. Continue?`,
+        confirmLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+        danger: true,
+      });
+    }
+
+    async function loadTimetable(classId) {
+      wrap.setAttribute("aria-busy", "true");
+      wrap.textContent = "";
+      wrap.appendChild(el("p", "Loading timetable...", "state"));
+      setToolsEnabled(false);
+      try {
+        const data = await api(`/api/admin/timetable/${encodeURIComponent(classId)}`);
+        currentClassId = classId;
+        const selectedOption = classSelect.options[classSelect.selectedIndex];
+        currentClassLabel = data.classLabel ||
+          (selectedOption ? selectedOption.textContent : String(classId));
+        timetableStatus = data.status || "None";
+        subjects = Array.isArray(data.subjects) ? data.subjects : [];
+        teachers = Array.isArray(data.teachers) ? data.teachers : [];
+        // Admin can assign any subject/teacher: if the timetable
+        // response lists none for this class, load the full lists.
+        if (!subjects.length) {
+          subjects = await fetchAll("/api/admin/subjects").catch(() => []);
+        }
+        if (!teachers.length) {
+          teachers = await fetchAll("/api/admin/teachers").catch(() => []);
+        }
+        officialFile = data.officialFile || null;
+        renderOfficialFile();
+        entries = new Map();
+        (Array.isArray(data.entries) ? data.entries : []).forEach((raw) => {
+          const entry = normaliseEntry(raw);
+          if (entry.dayOfWeek >= 1 && entry.dayOfWeek <= 5 && entry.periodNumber >= 1) {
+            entries.set(keyOf(entry.dayOfWeek, entry.periodNumber), entry);
+          }
+        });
+        periodCount = Math.max(6,
+          ...[...entries.values()].map((entry) => entry.periodNumber), 0);
+        dirty = false;
+        warningArea.textContent = "";
+        renderGrid();
+        setToolsEnabled(true);
+        loadButton.disabled = false;
+      } catch (error) {
+        currentClassId = null;
+        officialFile = null;
+        renderOfficialFile();
+        statusLine.textContent = "";
+        wrap.textContent = "";
+        wrap.appendChild(errorBox(
+          `Could not load the timetable: ${error.message}`,
+          () => loadTimetable(classId)));
+        loadButton.disabled = false;
+      } finally {
+        wrap.setAttribute("aria-busy", "false");
+      }
+    }
+
+    async function saveTimetable(status) {
+      if (!currentClassId) return;
+      const list = [...entries.values()]
+        .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.periodNumber - b.periodNumber);
+      if (status === "Published" && !list.length) {
+        showError("Add at least one lesson or break before publishing.");
+        return;
+      }
+      const overlaps = findTimetableOverlaps(list);
+      if (overlaps.length) {
+        showWarnings(
+          status === "Published"
+            ? "Fix these overlapping times before publishing:"
+            : "These entries overlap in time:",
+          overlaps, status === "Published" ? "error" : "warning");
+        if (status === "Published") {
+          showError("Overlapping entries cannot be published. Fix the times first.");
+          return;
+        }
+        const proceed = await confirmDialog({
+          title: "Save draft with overlaps?",
+          message: "Some entries overlap in time. The draft can still be saved, " +
+            "but the overlaps must be fixed before publishing.",
+          confirmLabel: "Save Draft",
+          cancelLabel: "Keep editing",
+        });
+        if (!proceed) return;
+      }
+      if (status === "Published") {
+        const confirmed = await confirmDialog({
+          title: "Publish timetable?",
+          message: `The ${currentClassLabel} timetable (${list.length} entries) ` +
+            "will become visible to students.",
+          confirmLabel: "Publish",
+        });
+        if (!confirmed) return;
+      }
+
+      const button = status === "Published" ? publishButton : draftButton;
+      setButtonBusy(button, true, status === "Published" ? "Publishing..." : "Saving...");
+      setToolsEnabled(false);
+      button.disabled = true;
+      try {
+        const data = await api(
+          `/api/admin/timetable/${encodeURIComponent(currentClassId)}`, {
+            method: "PUT",
+            body: {
+              status,
+              entries: list.map((entry) => ({
+                dayOfWeek: entry.dayOfWeek,
+                periodNumber: entry.periodNumber,
+                entryType: entry.entryType,
+                subjectId: entry.entryType === "Break" ? null : entry.subjectId,
+                teacherId: entry.entryType === "Break" ? null : entry.teacherId,
+                startTime: entry.startTime,
+                endTime: entry.endTime,
+                room: entry.room || null,
+              })),
+            },
+          });
+        const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+        showSuccess(status === "Published"
+          ? `${currentClassLabel} timetable published.`
+          : `${currentClassLabel} timetable draft saved.`);
+        await loadTimetable(currentClassId);
+        if (warnings.length) {
+          showWarnings("Saved with these clash warnings:", warnings, "warning");
+        }
+      } catch (error) {
+        const clashes = error.data && error.data.clashes;
+        if (error.status === 409 && Array.isArray(clashes) && clashes.length) {
+          showWarnings("Publishing stopped because of these clashes:", clashes, "error");
+        }
+        showError(`Could not save the timetable: ${error.message}`);
+        setToolsEnabled(true);
+      } finally {
+        setButtonBusy(button, false);
+        if (currentClassId) setToolsEnabled(true);
+      }
+    }
+    draftButton.addEventListener("click", () => saveTimetable("Draft"));
+    publishButton.addEventListener("click", () => saveTimetable("Published"));
+
+    loadButton.addEventListener("click", async () => {
+      const classId = classSelect.value ? Number(classSelect.value) : null;
+      if (!classId) return;
+      if (!(await confirmDiscardIfDirty("Reloading the timetable"))) return;
+      await loadTimetable(classId);
+    });
+
+    classSelect.addEventListener("change", async () => {
+      const classId = classSelect.value ? Number(classSelect.value) : null;
+      if (!classId || classId === currentClassId) return;
+      if (!(await confirmDiscardIfDirty("Changing the class"))) {
+        if (currentClassId) classSelect.value = String(currentClassId);
+        return;
+      }
+      await loadTimetable(classId);
+    });
+
+    // ----- Official timetable PDF -----
+    const officialArea = document.getElementById("official-file-area");
+    const uploadInput = document.getElementById("official-file-input");
+    const uploadButton = document.getElementById("upload-official-file");
+    const uploadError = document.getElementById("official-file-error");
+    const MAX_PDF_BYTES = 5 * 1024 * 1024;
+
+    function renderOfficialFile() {
+      officialArea.textContent = "";
+      uploadButton.disabled = !currentClassId;
+      if (!currentClassId) {
+        officialArea.appendChild(el("p",
+          "Select a class to see its official timetable PDF.", "muted"));
+        return;
+      }
+      if (!officialFile) {
+        officialArea.appendChild(el("p",
+          `No official timetable PDF uploaded for ${currentClassLabel} yet. ` +
+          "Students see the published grid timetable.", "muted"));
+        return;
+      }
+      const box = el("div", null, "official-file");
+      box.appendChild(el("p",
+        officialFile.originalFileName || "Official timetable PDF"));
+      const meta = [];
+      if (officialFile.fileSizeBytes !== undefined &&
+          officialFile.fileSizeBytes !== null) {
+        meta.push(formatFileSize(officialFile.fileSizeBytes));
+      }
+      if (officialFile.uploadedAtUtc) {
+        meta.push(`Uploaded ${formatDateTime(officialFile.uploadedAtUtc)}`);
+      }
+      if (meta.length) box.appendChild(el("p", meta.join(" \u00b7 "), "muted"));
+      const actions = el("div", null, "row-actions");
+      const download = el("a", "Download Official PDF", "button-link button-link--secondary");
+      download.href = officialFile.downloadUrl ||
+        `/api/admin/timetable/${encodeURIComponent(currentClassId)}/file`;
+      download.setAttribute("download", "");
+      actions.appendChild(download);
+      const remove = actionButton("Remove PDF",
+        `Remove official timetable PDF for ${currentClassLabel}`,
+        removeOfficialFile, "button-danger");
+      actions.appendChild(remove);
+      box.appendChild(actions);
+      officialArea.appendChild(box);
+    }
+
+    async function removeOfficialFile() {
+      if (!currentClassId || !officialFile) return;
+      const confirmed = await confirmDialog({
+        title: "Remove official timetable PDF?",
+        message: `"${officialFile.originalFileName || "The official PDF"}" for ` +
+          `${currentClassLabel} will be removed. Students will see the ` +
+          "published grid timetable instead. This cannot be undone.",
+        confirmLabel: "Remove PDF",
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        const data = await api(
+          `/api/admin/timetable/${encodeURIComponent(currentClassId)}/file`,
+          { method: "DELETE" });
+        officialFile = null;
+        renderOfficialFile();
+        showSuccess(data.message || "Official timetable PDF removed.");
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    uploadButton.addEventListener("click", async () => {
+      uploadError.textContent = "";
+      uploadInput.removeAttribute("aria-invalid");
+      if (!currentClassId) {
+        uploadError.textContent = "Select a class first.";
+        return;
+      }
+      const file = uploadInput.files && uploadInput.files[0];
+      if (!file) {
+        uploadError.textContent = "Choose a PDF file to upload.";
+        uploadInput.setAttribute("aria-invalid", "true");
+        uploadInput.focus();
+        return;
+      }
+      if (!/\.pdf$/i.test(file.name)) {
+        uploadError.textContent = "Only PDF files can be uploaded (.pdf).";
+        uploadInput.setAttribute("aria-invalid", "true");
+        uploadInput.focus();
+        return;
+      }
+      if (file.size > MAX_PDF_BYTES) {
+        uploadError.textContent =
+          `This file is ${formatFileSize(file.size)}. The limit is 5 MB.`;
+        uploadInput.setAttribute("aria-invalid", "true");
+        uploadInput.focus();
+        return;
+      }
+      if (officialFile) {
+        const confirmed = await confirmDialog({
+          title: "Replace official timetable PDF?",
+          message: `"${officialFile.originalFileName || "The current PDF"}" for ` +
+            `${currentClassLabel} will be replaced by "${file.name}".`,
+          confirmLabel: "Replace PDF",
+          danger: true,
+        });
+        if (!confirmed) return;
+      }
+      const formData = new FormData();
+      formData.append("file", file);
+      setButtonBusy(uploadButton, true, "Uploading...");
+      try {
+        // api() passes FormData through untouched (browser sets the
+        // multipart boundary) and still sends the CSRF header.
+        const data = await api(
+          `/api/admin/timetable/${encodeURIComponent(currentClassId)}/file`,
+          { method: "POST", body: formData });
+        officialFile = data.officialFile || officialFile;
+        uploadInput.value = "";
+        renderOfficialFile();
+        showSuccess(data.message || "Official timetable PDF uploaded.");
+      } catch (error) {
+        uploadError.textContent = error.message;
+        showError(error.message);
+      } finally {
+        setButtonBusy(uploadButton, false);
+        uploadButton.disabled = !currentClassId;
+      }
+    });
+
+    async function initTimetable() {
+      window.addEventListener("beforeunload", (event) => {
+        if (dirty) event.preventDefault();
+      });
+      // The Admin always gets a class selector, even with one class.
+      const classes = await loadClassOptions(classSelect,
+        { placeholder: "Select a class" });
+      if (!classes.length) {
+        document.getElementById("controls-message").appendChild(banner(
+          "No classes exist yet. Create a class first, then build its timetable.",
+          "warning"));
+        wrap.textContent = "";
+        wrap.appendChild(el("p", "No timetable to show.", "empty-state"));
+        wrap.setAttribute("aria-busy", "false");
+        renderOfficialFile();
+        return;
+      }
+      classSelect.value = String(classes[0].id);
+      loadButton.disabled = false;
+      await loadTimetable(Number(classes[0].id));
+    }
+
+    (async () => {
+      const content = document.getElementById("content");
+      try {
+        const user = await initAdminPage("Timetable", "timetable");
+        if (!user) return;
+        await initTimetable();
+      } catch (error) {
+        wrap.setAttribute("aria-busy", "false");
+        wrap.textContent = "";
+        wrap.appendChild(errorBox(
+          `Could not load classes: ${error.message}`,
+          () => window.location.reload()));
+        showError(error.message);
+      } finally {
+        content.setAttribute("aria-busy", "false");
+      }
+    })();
+  </script>
+</body>
+</html>
